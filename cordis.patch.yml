@@ -1,0 +1,7 @@
+# dsh-workspace-group bundle patch layer.
+# Insert the plugin row; the Host half registers the group-space service and HTTP routes,
+# the client half (dsh.client) contributes the sidebar footer entry, management panel and
+# overrides the built-in directoryFlow hole for the unified creation flow.
+- insert:
+    - id: dsh-workspace-group
+      name: dsh-workspace-group
