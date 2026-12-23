@@ -86,6 +86,15 @@ export function useUiState(): UiState {
   return useSyncExternalStore(subscribe, getState, getState)
 }
 
+/**
+ * Narrow subscription to the group-space snapshot only: panel search, toasts
+ * and other UiState churn keep the same snapshot reference and do not
+ * re-render subscribers such as the sidebar workspace browser.
+ */
+export function useGroupSpacesSnapshot(): GroupSpacesSnapshot | null {
+  return useSyncExternalStore(subscribe, () => state.snapshot, () => state.snapshot)
+}
+
 /* ------------------------------------------------------------------ */
 /* Snapshot refresh                                                    */
 /* ------------------------------------------------------------------ */

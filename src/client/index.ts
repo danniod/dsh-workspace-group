@@ -3,13 +3,14 @@ import styles from './styles.css'
 import { DirectoryFlow } from './components/DirectoryFlow'
 import { FooterButton } from './components/FooterButton'
 import { OverlayHost } from './components/OverlayHost'
+import { patchWorkspaceBrowser } from './workspace-browser-patch'
 
 export const name = 'dsh-workspace-group-client'
 export const inject = ['slots']
 
 interface SlotRegisterOptions {
   name: string
-  id: string
+  id?: string
   order?: number
   priority?: number
 }
@@ -17,6 +18,8 @@ interface SlotRegisterOptions {
 interface SlotsService {
   register(options: SlotRegisterOptions, component: unknown): (() => void) | void
   inject(key: string, callback: () => (() => void) | void): (() => void) | void
+  entriesOfSlot?: (key: string) => readonly { component: unknown }[]
+  subscribe?: (key: string, listener: () => void) => () => void
 }
 
 interface ClientContext {
@@ -53,7 +56,8 @@ function injectStyles(): () => void {
   if (existing !== null) existing.remove()
   const style = document.createElement('style')
   style.setAttribute('data-dsh-workspace-group', '')
-  style.textContent = styles
+  const vendorCss = (globalThis as { __dshWorkspaceGroupVendorCss?: unknown }).__dshWorkspaceGroupVendorCss
+  style.textContent = styles + (typeof vendorCss === 'string' ? vendorCss : '')
   document.head.appendChild(style)
   return () => {
     style.remove()
@@ -82,14 +86,17 @@ function registerSlots(ctx: ClientContext): () => void {
 export function apply(ctx: ClientContext): void {
   const removeStyle = injectStyles()
   let disposeSlots: () => void
+  let disposeBrowserPatch: () => void = () => {}
   try {
     disposeSlots = registerSlots(ctx)
+    disposeBrowserPatch = patchWorkspaceBrowser(ctx.slots)
   } catch (error) {
     removeStyle()
     throw error
   }
   if (typeof ctx.effect === 'function') {
     ctx.effect(() => () => {
+      disposeBrowserPatch()
       disposeSlots()
       removeStyle()
     }, 'dsh-workspace-group: client slots and styles')
