@@ -6,7 +6,7 @@
 
 | 决策项 | 结论 |
 | --- | --- |
-| 交付范围 | **仅 `./docs` 文档**，不创建插件源码仓库 |
+| 交付范围 | 文档先行；已按文档进入实现（v0.1.0，见 [`P0-实测结论.md`](./P0-实测结论.md)） |
 | 统一群组按钮 | **统一入口替换**：侧栏「新建工作区」替换为「新建工作组空间」；工作区总栏与工作组列表的创建按钮共用同一创建流程（总栏用默认组空间，列表项用对应组空间路径） |
 | 原生 UI 集成 | **插件覆盖内置 UI**：通过 `dsh.client` 客户端模块 + `cordis.patch.yml` + `ctx.directoryPicker` seam 覆盖内置入口，不修改 DSH 本体源码 |
 | CI / npm 发布 | **GitHub Actions + npm Trusted Publishing（OIDC）** 发布到 npm 官方源，不使用长期 `NPM_TOKEN` |
@@ -21,6 +21,7 @@
 | [04-接口契约.md](./04-接口契约.md) | `Config`、Host 服务、HTTP 路由、Client slot、持久化与错误码契约 |
 | [05-工程化与发布.md](./05-工程化与发布.md) | TypeScript/JavaScript 包结构、`dsh.bundle` + `dsh.client` 清单、本地安装验证、git init、MIT、CI 与 npm OIDC 发布 |
 | [06-实施与验收.md](./06-实施与验收.md) | 实施阶段、测试策略、验收清单、需在目标 DSH 版本实测确认的清单 |
+| [P0-实测结论.md](./P0-实测结论.md) | DSH 0.3.0-rc.4 实测事实、v0.1.0 实现决策与已知限制 |
 
 ## 标记约定
 
@@ -37,4 +38,3 @@
 - [npm Trusted publishing](https://docs.npmjs.com/trusted-publishers)
 
 DSH 当前版本（文档生成依据）为 0.2.x 系列；发布包前请以目标 DSH 版本的 `SlotMap`、`cordis.patch.yml` 与 `ctx.workspaceRegistry` 签名复核一次。
-

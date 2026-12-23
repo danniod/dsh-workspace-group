@@ -159,18 +159,12 @@ export type ErrorCode = typeof ERROR_CODES[keyof typeof ERROR_CODES]
 export interface PluginConfig {
   defaultPickerDirectory: string
   rememberLastPickerDirectory: boolean
-  defaultGroupSpaceName: string
-  crossDiskMoveWarningThresholdBytes: number
-  requireTypedNameForDelete: boolean
   batchOperationLimit: number
 }
 
 export const CONFIG_DEFAULTS: PluginConfig = {
   defaultPickerDirectory: '~',
   rememberLastPickerDirectory: true,
-  defaultGroupSpaceName: '默认组空间',
-  crossDiskMoveWarningThresholdBytes: 0,
-  requireTypedNameForDelete: false,
   batchOperationLimit: 100,
 }
 

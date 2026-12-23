@@ -57,9 +57,6 @@ dsh --profile demo
       config:
         defaultPickerDirectory: '/Users/<you>/Projects'
         rememberLastPickerDirectory: true
-        defaultGroupSpaceName: '默认组空间'
-        crossDiskMoveWarningThresholdBytes: 0
-        requireTypedNameForDelete: false
         batchOperationLimit: 100
 ```
 
@@ -79,7 +76,8 @@ npm run build       # lib/index.js + lib/client.js
 ### 已知限制
 
 - DSH 0.3.0-rc.4 无物理删除会话 API；「删除会话」实现为解除工作区归属并归档会话（可从归档视图恢复），不会删除会话日志文件。
-- 组空间目录移动后，旧路径下的会话因 `SessionHeader.cwd` 不可变会落入「未分组」。
+- 组空间目录移动后，旧路径下的会话因 `SessionHeader.cwd` 不可变会落入「未分组」；移动目标路径的父目录必须已存在。
+- 跨盘移动复制会校验文件内容并保留普通文件权限位；目标父目录不存在时统一返回 400。
 - 内置侧栏列表的 Group by 选项尚未扩充（v0.1 在管理面板内提供按组空间分组视图）。
 - 内置「添加工作区」按钮的图标与 aria-label 仍来自 DSH（流程由本插件接管）。
 
@@ -133,9 +131,6 @@ dsh --profile demo
       config:
         defaultPickerDirectory: '/Users/<you>/Projects'
         rememberLastPickerDirectory: true
-        defaultGroupSpaceName: '默认组空间'
-        crossDiskMoveWarningThresholdBytes: 0
-        requireTypedNameForDelete: false
         batchOperationLimit: 100
 ```
 
@@ -153,6 +148,7 @@ npm run build
 ### Known limitations
 
 - DSH 0.3.0-rc.4 has no public session-deletion API; "delete sessions" detaches them from the workspace and archives them (restorable from archived view) without deleting session logs.
-- After moving a group directory, sessions under the old path fall into Ungrouped because `SessionHeader.cwd` is immutable.
+- After moving a group directory, sessions under the old path fall into Ungrouped because `SessionHeader.cwd` is immutable; the parent directory of the target path must already exist.
+- Cross-disk moves verify copied content and preserve regular-file mode bits; a missing target parent returns 400 consistently.
 - The built-in sidebar Group by options are not extended yet (v0.1 offers the grouped view inside the management panel).
 - The built-in Add workspace button label/icon still comes from DSH (its flow is owned by this plugin).

@@ -37,6 +37,14 @@ const SLOT_REGISTRATIONS: Array<{ options: SlotRegisterOptions; component: unkno
     options: { name: 'sidebar.workspaces.directoryFlow', id: 'workspace-group.create-flow', priority: -10 },
     component: DirectoryFlow,
   },
+  {
+    options: { name: 'conversation.hero.workspace.directoryFlow', id: 'workspace-group.create-flow.hero', priority: -10 },
+    component: DirectoryFlow,
+  },
+  {
+    options: { name: 'workspace.picker.directoryFlow', id: 'workspace-group.create-flow.picker', priority: -10 },
+    component: DirectoryFlow,
+  },
 ]
 
 function injectStyles(): () => void {

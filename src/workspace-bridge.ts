@@ -63,6 +63,7 @@ export class RegistryWorkspaceBridge implements WorkspaceBridge {
 
   async archiveSession(sessionId: string): Promise<void> {
     const id = sessionId as ArchiveSessionId
-    await this.registry.archiveSession(id)
+    // stopActivity: removing/deleting a group must also archive sessions that are still running.
+    await this.registry.archiveSession(id, { stopActivity: true } as Parameters<WorkspaceRegistry['archiveSession']>[1])
   }
 }

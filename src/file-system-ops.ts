@@ -1,5 +1,6 @@
 /** Filesystem operations: realpath/stat/mkdir/readdir/recursive copy/verify/move/remove and picker listing. */
 import { createHash } from 'node:crypto'
+import { createReadStream } from 'node:fs'
 import { promises as fsp } from 'node:fs'
 import type { Dirent, Stats } from 'node:fs'
 import { homedir } from 'node:os'
@@ -12,6 +13,8 @@ import { expandHome, isSameOrDescendant } from './path-utils.js'
 export interface FsStatLike {
   readonly dev: number
   readonly size: number
+  readonly mode?: number
+  readonly mtimeMs?: number
   isDirectory(): boolean
   isFile(): boolean
   isSymbolicLink(): boolean
@@ -39,6 +42,12 @@ export interface FileSystemPrimitives {
   readlink(p: string): Promise<string>
   symlink(target: string, p: string): Promise<void>
   homedir(): string
+  /** Optional streaming/kernel copy; falls back to readFile+writeFile when absent. */
+  copyFile?(src: string, dest: string): Promise<void>
+  chmod?(p: string, mode: number): Promise<void>
+  utimes?(p: string, atimeSeconds: number, mtimeSeconds: number): Promise<void>
+  /** Optional streaming SHA-256; falls back to readFile when absent. */
+  hashFile?(p: string): Promise<string>
 }
 
 /** Normalized stat surfaced to the service. */
@@ -105,6 +114,18 @@ export const nodeFileSystemPrimitives: FileSystemPrimitives = {
   readlink: p => fsp.readlink(p),
   async symlink(target, p) { await fsp.symlink(target, p) },
   homedir: () => homedir(),
+  async copyFile(src, dest) { await fsp.copyFile(src, dest) },
+  async chmod(p, mode) { await fsp.chmod(p, mode) },
+  async utimes(p, atimeSeconds, mtimeSeconds) { await fsp.utimes(p, atimeSeconds, mtimeSeconds) },
+  hashFile(p) {
+    return new Promise<string>((resolve, reject) => {
+      const hash = createHash('sha256')
+      const stream = createReadStream(p)
+      stream.on('data', (chunk) => { hash.update(chunk) })
+      stream.on('error', reject)
+      stream.on('end', () => { resolve(hash.digest('hex')) })
+    })
+  },
 }
 
 /** Injectable options; devOf lets tests simulate a second device. */
@@ -282,8 +303,21 @@ export class FileSystemOps implements FileSystem {
         await this.primitives.mkdir(to, {})
         await this.copyContents(from, to)
       } else {
-        const data = await this.primitives.readFile(from)
-        await this.primitives.writeFile(to, data)
+        if (!stats.isFile()) {
+          throw new Error('不支持的非常规文件（仅支持普通文件、目录与符号链接）: ' + from)
+        }
+        if (this.primitives.copyFile !== undefined) {
+          await this.primitives.copyFile(from, to)
+        } else {
+          const data = await this.primitives.readFile(from)
+          await this.primitives.writeFile(to, data)
+        }
+        const mode = stats.mode
+        if (mode !== undefined && this.primitives.chmod !== undefined) await this.primitives.chmod(to, mode)
+        const mtimeMs = stats.mtimeMs
+        if (mtimeMs !== undefined && this.primitives.utimes !== undefined) {
+          await this.primitives.utimes(to, mtimeMs / 1000, mtimeMs / 1000)
+        }
       }
     }
   }
@@ -332,6 +366,7 @@ export class FileSystemOps implements FileSystem {
   }
 
   private async hashFile(p: string): Promise<string> {
+    if (this.primitives.hashFile !== undefined) return await this.primitives.hashFile(p)
     const data = await this.primitives.readFile(p)
     return createHash('sha256').update(data).digest('hex')
   }
@@ -351,13 +386,23 @@ export class FileSystemOps implements FileSystem {
       }
     }
     const existed = await this.exists(dst)
+    const before = existed ? new Set((await this.primitives.readdir(dst)).map(entry => entry.name)) : undefined
     try {
       await this.copyDirectory(src, dst)
       await this.verifyDirectoryCopy(src, dst)
     } catch (error) {
       try {
-        await this.primitives.rm(dst, { recursive: true, force: true })
-        if (existed) await this.primitives.mkdir(dst, { recursive: true })
+        if (before === undefined) {
+          // dst was created by this operation: remove only what we created.
+          await this.primitives.rm(dst, { recursive: true, force: true })
+        } else {
+          // dst pre-existed: never delete pre-existing entries; drop only newly copied ones.
+          for (const entry of await this.primitives.readdir(dst)) {
+            if (!before.has(entry.name)) {
+              await this.primitives.rm(path.join(dst, entry.name), { recursive: true, force: true })
+            }
+          }
+        }
       } catch {
         // best-effort cleanup only; the source stays untouched
       }

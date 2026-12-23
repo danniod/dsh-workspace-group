@@ -65,6 +65,10 @@ describe('FileSystemOps (real fs)', () => {
     await seedTree(src)
     const failing: FileSystemPrimitives = {
       ...nodeFileSystemPrimitives,
+      async copyFile(_src, dest) {
+        if (dest.startsWith(dst + path.sep)) throw new Error('disk full')
+        await nodeFileSystemPrimitives.copyFile!(_src, dest)
+      },
       async writeFile(p, data) {
         if (p.startsWith(dst + path.sep)) throw new Error('disk full')
         await nodeFileSystemPrimitives.writeFile(p, data)
@@ -85,6 +89,7 @@ describe('FileSystemOps (real fs)', () => {
     await fsp.mkdir(dst)
     const failing: FileSystemPrimitives = {
       ...nodeFileSystemPrimitives,
+      async copyFile() { throw new Error('disk full') },
       async writeFile() { throw new Error('disk full') },
     }
     const fs = makeFs({ primitives: failing })

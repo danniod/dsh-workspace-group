@@ -371,10 +371,27 @@ export class GroupSpaceService {
     if (!(await this.fs.isDirectory(group.path))) {
       throw new GroupSpaceError(ERROR_CODES.GROUP_PATH_INVALID, '组空间目录不存在: ' + group.path, { groupId, path: group.path })
     }
+    let groupReal: string
+    try {
+      groupReal = await this.fs.realpath(group.path)
+    } catch (error) {
+      throw new GroupSpaceError(ERROR_CODES.GROUP_PATH_INVALID, '无法解析组空间目录: ' + group.path, { groupId, path: group.path, cause: errorMessage(error) })
+    }
     const expected = path.join(group.path, dirName)
     if (!isStrictDescendant(group.path, expected)) {
       throw new GroupSpaceError(ERROR_CODES.WORKSPACE_PATH_INVALID, '工作区路径不在组空间目录内', { path: expected, groupPath: group.path })
     }
+    // The parent must resolve inside the group before anything is created on disk.
+    let parentReal: string
+    try {
+      parentReal = await this.fs.realpath(path.dirname(expected))
+    } catch (error) {
+      throw new GroupSpaceError(ERROR_CODES.WORKSPACE_PATH_INVALID, '无法解析工作区父目录: ' + path.dirname(expected), { path: expected, cause: errorMessage(error) })
+    }
+    if (parentReal !== groupReal) {
+      throw new GroupSpaceError(ERROR_CODES.WORKSPACE_PATH_INVALID, '工作区父目录解析后不在组空间内', { path: parentReal, groupPath: groupReal })
+    }
+    let createdDir = false
     if (await this.fs.exists(expected)) {
       if (!(await this.fs.isDirectory(expected))) {
         throw new GroupSpaceError(ERROR_CODES.WORKSPACE_PATH_INVALID, '目标路径已存在且不是目录: ' + expected, { path: expected })
@@ -382,6 +399,7 @@ export class GroupSpaceService {
     } else {
       try {
         await this.fs.mkdir(expected)
+        createdDir = true
       } catch (error) {
         if (!(await this.fs.isDirectory(expected))) {
           throw new GroupSpaceError(ERROR_CODES.WORKSPACE_PATH_INVALID, '无法创建工作区目录: ' + expected, { path: expected, cause: errorMessage(error) })
@@ -392,26 +410,33 @@ export class GroupSpaceService {
     try {
       canonical = await this.fs.realpath(expected)
     } catch (error) {
+      if (createdDir) await this.fs.removeDirectory(expected).catch(() => undefined)
       throw new GroupSpaceError(ERROR_CODES.WORKSPACE_PATH_INVALID, '无法解析工作区路径: ' + expected, { path: expected, cause: errorMessage(error) })
     }
-    if (!isStrictDescendant(group.path, canonical)) {
+    if (!isStrictDescendant(groupReal, canonical) || !isStrictDescendant(group.path, canonical)) {
+      if (createdDir) await this.fs.removeDirectory(canonical).catch(() => undefined)
       throw new GroupSpaceError(ERROR_CODES.WORKSPACE_PATH_INVALID, '工作区目录解析后不在组空间内', { path: canonical, groupPath: group.path })
     }
     const title = typeof displayName === 'string' && displayName.trim().length > 0 ? displayName.trim() : dirName
-    const existing = await this.bridge.resolveByPath(canonical)
-    let summary: WorkspaceSummary
-    if (existing !== undefined) {
-      if (existing.title !== title) {
-        await this.bridge.setTitle(existing.workspaceId, title)
-        summary = { ...existing, title }
+    try {
+      const existing = await this.bridge.resolveByPath(canonical)
+      let summary: WorkspaceSummary
+      if (existing !== undefined) {
+        if (existing.title !== title) {
+          await this.bridge.setTitle(existing.workspaceId, title)
+          summary = { ...existing, title }
+        } else {
+          summary = existing
+        }
       } else {
-        summary = existing
+        summary = await this.bridge.createWorkspace(canonical, title)
       }
-    } else {
-      summary = await this.bridge.createWorkspace(canonical, title)
+      this.notify()
+      return summary
+    } catch (error) {
+      if (createdDir) await this.fs.removeDirectory(canonical).catch(() => undefined)
+      throw error
     }
-    this.notify()
-    return summary
   }
 
   // ---------- move ----------
@@ -442,6 +467,10 @@ export class GroupSpaceService {
 
     if (isSameOrDescendant(src, lexicalTarget) || isSameOrDescendant(src, target)) {
       throw new GroupSpaceError(ERROR_CODES.MOVE_TARGET_IN_SOURCE, '不能将组空间移动到自身或其子目录', { from: src, to: target })
+    }
+    const targetParent = path.dirname(target)
+    if (!(await this.fs.isDirectory(targetParent))) {
+      throw new GroupSpaceError(ERROR_CODES.GROUP_PATH_INVALID, '目标路径的父目录不存在: ' + targetParent, { path: target, parent: targetParent })
     }
     for (const other of this.store.listRecords()) {
       if (other.id === id) continue
@@ -630,10 +659,27 @@ export class GroupSpaceService {
     } catch {
       // keep the unresolved home path; the guard still compares it
     }
-    if (isProtectedDeletionPath(record.path, home) || isProtectedDeletionPath(record.path, this.fs.home())) {
-      throw new GroupSpaceError(ERROR_CODES.INVALID_REQUEST, '拒绝删除根目录或主目录', { id, path: record.path })
+    // Re-resolve right before deletion so a later symlink swap cannot bypass the guard.
+    let resolved = record.path
+    try {
+      resolved = await this.fs.realpath(record.path)
+    } catch {
+      // missing directory: metadata cleanup still proceeds below
     }
-    const affected = this.bridge.list().filter(workspace => isSameOrDescendant(record.path, workspace.path))
+    if (isProtectedDeletionPath(record.path, home) || isProtectedDeletionPath(record.path, this.fs.home())
+      || isProtectedDeletionPath(resolved, home) || isProtectedDeletionPath(resolved, this.fs.home())) {
+      throw new GroupSpaceError(ERROR_CODES.INVALID_REQUEST, '拒绝删除根目录、主目录或系统目录', { id, path: record.path, resolved })
+    }
+    const affected = this.bridge.list().filter(workspace =>
+      isSameOrDescendant(record.path, workspace.path) || isSameOrDescendant(resolved, workspace.path))
+    // Disk first: if removing the directory fails, no metadata has been touched yet.
+    if (await this.fs.exists(resolved)) {
+      try {
+        await this.fs.removeDirectory(resolved)
+      } catch (error) {
+        throw new GroupSpaceError(ERROR_CODES.INTERNAL_ERROR, '删除目录失败: ' + errorMessage(error), { id, path: resolved })
+      }
+    }
     let deletedSessions = 0
     for (const workspace of affected) {
       for (const sessionId of workspace.sessionIds) {
@@ -650,13 +696,6 @@ export class GroupSpaceService {
         await this.bridge.deleteRegistration(workspace.workspaceId)
       } catch (error) {
         this.logWarning('groupSpaces: 删除工作区登记失败 ' + workspace.workspaceId + ': ' + errorMessage(error))
-      }
-    }
-    if (await this.fs.exists(record.path)) {
-      try {
-        await this.fs.removeDirectory(record.path)
-      } catch (error) {
-        throw new GroupSpaceError(ERROR_CODES.INTERNAL_ERROR, '删除目录失败: ' + errorMessage(error), { id, path: record.path })
       }
     }
     await this.store.deleteRecord(id)
