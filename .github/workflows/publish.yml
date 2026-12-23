@@ -23,4 +23,11 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - name: Verify tag matches package version
+        run: |
+          PKG_VERSION=$(node -p "require('./package.json').version")
+          if [ "${GITHUB_REF_NAME}" != "v${PKG_VERSION}" ]; then
+            echo "tag ${GITHUB_REF_NAME} does not match package version v${PKG_VERSION}" >&2
+            exit 1
+          fi
       - run: npm publish --access public
