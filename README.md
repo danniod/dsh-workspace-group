@@ -4,9 +4,17 @@
 
 ## 中文
 
-DeepSeek Harness（DSH）工作组空间插件仓库。插件将散落的工作区按「工作组空间」目录统一收拢，提供统一的「新建工作组空间」入口、按组空间创建工作区、组空间管理面板，以及列表「按工作组空间」分组方式。
+DeepSeek Harness（DSH）工作组空间插件。把散落的工作区按「工作组空间」目录统一收拢：在组空间目录下创建工作区（目录名称与显示名称同步），提供管理工作组空间的侧栏面板，并接管内置「添加工作区」流程。
 
-当前仓库先交付设计与使用文档，详见 [`docs/`](./docs/README.md)；插件包完成构建发布后按下方命令安装使用。
+当前版本 `0.1.0`：Host 服务、HTTP API、浏览器 UI 与单元测试已实现，支持 DSH `0.3.0-rc.4`（Web profile）。设计与接口文档见 [`docs/`](./docs/README.md)。
+
+### 功能
+
+- **统一创建流程**：点击侧栏内置「添加工作区」按钮，打开本插件的创建流程；默认选择默认组空间，可切换组空间或新建工作组空间。
+- **创建工作区**：输入目录名称时显示名称自动同步，手动修改显示名称后解除同步（可恢复同步）。
+- **管理面板**：点击侧栏底部「工作组空间」图标按钮打开，支持搜索、显示已归档、归档/取消归档、改名、移动目录（跨磁盘移动二次确认）、设为默认、移除（删除会话或保留到未分组）、删除（移除文件与会话，二次确认）、批处理（归档/取消归档/移除/删除），并可展开查看组内工作区与创建工作区。
+- **按工作组空间分组**：管理面板内按组空间分组展示其工作区与会话（v0.1）。内置侧栏列表的 Group by 扩展为后续版本（见 [`docs/P0-实测结论.md`](./docs/P0-实测结论.md)）。
+- **不修改 DSH 本体**：通过 `dsh.bundle` + `dsh.client` 与槽位注入集成。
 
 ### 安装
 
@@ -17,41 +25,63 @@ dsh plugin --profile <profile-name> add dsh-workspace-group
 dsh --profile <profile-name>
 ```
 
-`<profile-name>` 替换为你的 profile 名称；不指定 profile 时使用默认 profile。
-
 **本地源码**
 
 ```sh
-git clone <repo-url>
+git clone https://github.com/danniod/dsh-workspace-group.git
 cd dsh-workspace-group
-npm install && npm run build
-dsh plugin --profile demo add ./dsh-workspace-group
+npm install
+npm run build
+dsh plugin --profile demo add /absolute/path/to/dsh-workspace-group
 dsh --profile demo
 ```
 
-可用 `dsh --profile demo --dump-config` 确认 `dsh-workspace-group` 层已加载。
+可用 `dsh --profile demo --dump-config | grep -A2 dsh-workspace-group` 确认插件层已加载。
 
 ### 使用
 
-1. **新建工作组空间**：点击侧栏「新建工作组空间」，选择目录并确认显示名；首个组空间自动成为默认组空间。
-2. **创建工作区**：在工作区总栏点击创建，使用默认组空间；在工作组列表中点击创建，使用该组空间的目录地址。输入目录名称时显示名称同步生成，可手动修改。
-3. **分组查看**：在会话/工作区列表的「分组方式」中选择 **按工作组空间**，工作区以工作组空间形式展示，展开可查看其下工作区与会话。
-4. **管理组空间**：点击侧栏底部图标按钮打开管理面板，支持搜索、归档/取消归档、修改名称、移动目录（跨磁盘移动需二次确认）、移除（删除会话或保留到未分组）、删除（提示将移除文件和会话并二次确认）与批量操作。
+1. **新建工作组空间**：点击侧栏底部「工作组空间」打开管理面板 →「新建工作组空间」→ 浏览目录（默认打开 `defaultPickerDirectory`，不再固定 `~/Downloads`）→ 输入显示名 → 创建。首个组空间自动成为默认组空间。
+2. **创建工作区**：
+   - 内置「添加工作区」按钮 → 统一创建流程（默认组空间，可切换或新建组空间）；
+   - 或在管理面板展开某组空间 →「创建工作区」，直接落在该组空间目录下。
+3. **管理组空间**：管理面板内进行搜索、归档/取消归档、改名、移动目录、移除、删除与批处理。
 
 ### 配置
 
-在 `cordis.yml` 中调整目录选择默认位置等参数：
+在 `cordis.yml` 中调整：
 
 ```yaml
 - insert:
-    - id: workspace-group
+    - id: dsh-workspace-group
       name: dsh-workspace-group
       config:
         defaultPickerDirectory: '/Users/<you>/Projects'
         rememberLastPickerDirectory: true
+        defaultGroupSpaceName: '默认组空间'
+        crossDiskMoveWarningThresholdBytes: 0
+        requireTypedNameForDelete: false
+        batchOperationLimit: 100
 ```
 
-完整配置项见 [`docs/04-接口契约.md`](./docs/04-接口契约.md)。
+完整配置项与 HTTP 接口见 [`docs/04-接口契约.md`](./docs/04-接口契约.md) 与 [`docs/P0-实测结论.md`](./docs/P0-实测结论.md)。
+
+### 开发
+
+```sh
+npm install
+npm run typecheck   # Host + Client 类型检查
+npm test            # vitest（Host 单元测试）
+npm run build       # lib/index.js + lib/client.js
+```
+
+目录：`src/*.ts`（Host）、`src/client/**`（浏览器 bundle）、`tests/host/**`、`scripts/build-client.mjs`、`docs/`。
+
+### 已知限制
+
+- DSH 0.3.0-rc.4 无物理删除会话 API；「删除会话」实现为解除工作区归属并归档会话（可从归档视图恢复），不会删除会话日志文件。
+- 组空间目录移动后，旧路径下的会话因 `SessionHeader.cwd` 不可变会落入「未分组」。
+- 内置侧栏列表的 Group by 选项尚未扩充（v0.1 在管理面板内提供按组空间分组视图）。
+- 内置「添加工作区」按钮的图标与 aria-label 仍来自 DSH（流程由本插件接管）。
 
 ---
 
@@ -59,51 +89,70 @@ dsh --profile demo
 
 [中文](#中文) | English
 
-A workgroup space plugin repository for DeepSeek Harness (DSH). It groups scattered workspaces under user-chosen workgroup space directories, with a unified **New Workgroup Space** entry, workspace creation inside a group, a management panel, and a **By Workgroup Space** grouping mode.
+A workgroup space plugin for DeepSeek Harness (DSH). It groups scattered workspaces under user-chosen workgroup space directories: create workspaces inside a group directory with directory name and display name kept in sync, manage groups in a sidebar panel, and take over the built-in Add workspace flow.
 
-This repository currently ships design and usage documentation in [`docs/`](./docs/README.md); install the plugin once its package is built and published.
+Version `0.1.0`: Host service, HTTP API, browser UI and unit tests implemented for DSH `0.3.0-rc.4` (Web profile). Design and API docs live in [`docs/`](./docs/README.md).
+
+### Features
+
+- **Unified creation flow**: the built-in Add workspace button opens this plugin's flow; the default group space is preselected, and you can switch groups or create a new one.
+- **Create workspace**: the display name follows the directory name while typing; editing the display name detaches the sync (and can be restored).
+- **Management panel**: click the **Workgroup Spaces** button at the sidebar footer to search, show archived, archive/unarchive, rename, move directory (cross-disk second confirmation), set default, remove (delete sessions or keep ungrouped), delete (removes files and sessions, second confirmation) and batch operations; expand a group to see its workspaces and create a new one.
+- **Grouped by workgroup space**: the management panel groups workspaces and sessions by workgroup space (v0.1). Extending the built-in sidebar Group by list is planned for a later version (see [`docs/P0-实测结论.md`](./docs/P0-实测结论.md)).
+- **No DSH core changes**: integrates via `dsh.bundle` + `dsh.client` and slot contributions.
 
 ### Install
-
-**From npm (after publication)**
 
 ```sh
 dsh plugin --profile <profile-name> add dsh-workspace-group
 dsh --profile <profile-name>
 ```
 
-Replace `<profile-name>` with your profile name; omit the profile flag to use the default one.
-
-**From a local checkout**
+Or from a local checkout:
 
 ```sh
-git clone <repo-url>
+git clone https://github.com/danniod/dsh-workspace-group.git
 cd dsh-workspace-group
 npm install && npm run build
-dsh plugin --profile demo add ./dsh-workspace-group
+dsh plugin --profile demo add /absolute/path/to/dsh-workspace-group
 dsh --profile demo
 ```
 
-Run `dsh --profile demo --dump-config` to verify the `dsh-workspace-group` layer is loaded.
-
 ### Usage
 
-1. **New Workgroup Space**: click **New Workgroup Space** in the sidebar, pick a directory and confirm the display name. The first group becomes the default group automatically.
-2. **Create a workspace**: use the create button on the workspace bar for the default group, or the create button on a group row for that group's directory. The display name syncs with the directory name as you type and can be edited independently.
-3. **Group view**: select **By Workgroup Space** under *Group by* in the session/workspace list. Workspaces are displayed as workgroup spaces; expand one to see its workspaces and sessions.
-4. **Manage groups**: click the bottom icon button in the sidebar to open the management panel — search, archive/unarchive, rename, move directory (second confirmation for cross-disk moves), remove (delete sessions or keep them under Ungrouped), delete (warns that files and sessions will be removed, with second confirmation), and batch operations.
+1. **New Workgroup Space**: sidebar footer **Workgroup Spaces** → **New Workgroup Space** → browse to a directory (defaults to `defaultPickerDirectory`, not `~/Downloads`) → confirm display name. The first group becomes the default.
+2. **Create workspace**: the built-in Add workspace button opens the unified flow (default group, switchable, or create a new group); or expand a group in the panel and click **Create workspace** to create directly in that group directory.
+3. **Manage groups**: search, archive/unarchive, rename, move, remove, delete and batch operations in the panel.
 
 ### Configuration
 
-Set the default directory for the picker in `cordis.yml`:
-
 ```yaml
 - insert:
-    - id: workspace-group
+    - id: dsh-workspace-group
       name: dsh-workspace-group
       config:
         defaultPickerDirectory: '/Users/<you>/Projects'
         rememberLastPickerDirectory: true
+        defaultGroupSpaceName: '默认组空间'
+        crossDiskMoveWarningThresholdBytes: 0
+        requireTypedNameForDelete: false
+        batchOperationLimit: 100
 ```
 
-See [`docs/04-接口契约.md`](./docs/04-接口契约.md) for the full configuration reference.
+See [`docs/04-接口契约.md`](./docs/04-接口契约.md) and [`docs/P0-实测结论.md`](./docs/P0-实测结论.md) for the full contract.
+
+### Development
+
+```sh
+npm install
+npm run typecheck
+npm test
+npm run build
+```
+
+### Known limitations
+
+- DSH 0.3.0-rc.4 has no public session-deletion API; "delete sessions" detaches them from the workspace and archives them (restorable from archived view) without deleting session logs.
+- After moving a group directory, sessions under the old path fall into Ungrouped because `SessionHeader.cwd` is immutable.
+- The built-in sidebar Group by options are not extended yet (v0.1 offers the grouped view inside the management panel).
+- The built-in Add workspace button label/icon still comes from DSH (its flow is owned by this plugin).

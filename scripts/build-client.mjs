@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const pkg = JSON.parse(await readFile(resolve(root, 'package.json'), 'utf8'));
-const outfileTmp = resolve(root, 'lib/.client.cjs');
+const outfileTmp = resolve(root, '.build/client.cjs');
 const outfile = resolve(root, 'lib/client.js');
 
 const result = await build({
@@ -41,5 +41,6 @@ const wrapped = [
   ''
 ].join('\n');
 await mkdir(dirname(outfile), { recursive: true });
+await mkdir(dirname(outfileTmp), { recursive: true });
 await writeFile(outfile, wrapped, 'utf8');
 console.log(`wrote lib/client.js (${(Buffer.byteLength(wrapped) / 1024).toFixed(1)} KB)`);

@@ -1,0 +1,66 @@
+/** Path helpers shared by the host service, picker and filesystem operations. */
+import path from 'node:path'
+
+/** Expand a leading ~ or ~/ to the supplied home directory. */
+export function expandHome(input: string, home: string): string {
+  if (input === '~') return home
+  if (input.startsWith('~/')) return path.join(home, input.slice(2))
+  return input
+}
+
+/** True when the path is non-empty and absolute. */
+export function isFullyQualified(input: string): boolean {
+  return input.length > 0 && path.isAbsolute(input)
+}
+
+/**
+ * Return the relative path from parent to child when child is parent itself or
+ * a descendant of parent, otherwise null. The result is '' for the same path.
+ */
+export function relativeWithin(parent: string, child: string): string | null {
+  const rel = path.relative(parent, child)
+  if (rel === '') return ''
+  if (rel === '..' || rel.startsWith('..' + path.sep) || path.isAbsolute(rel)) return null
+  return rel
+}
+
+/** True when child equals parent or lies inside parent. */
+export function isSameOrDescendant(parent: string, child: string): boolean {
+  return relativeWithin(parent, child) !== null
+}
+
+/** True when child lies strictly inside parent. */
+export function isStrictDescendant(parent: string, child: string): boolean {
+  const rel = relativeWithin(parent, child)
+  return rel !== null && rel !== ''
+}
+
+/** Replace an old path prefix with a new one, or return null when target is outside oldPrefix. */
+export function replacePathPrefix(oldPrefix: string, newPrefix: string, target: string): string | null {
+  const rel = relativeWithin(oldPrefix, target)
+  if (rel === null) return null
+  return rel === '' ? newPrefix : path.join(newPrefix, rel)
+}
+
+/** Validate a single path segment used as a directory name. Returns an error message or null. */
+export function validateDirectoryName(name: string): string | null {
+  if (typeof name !== 'string' || name.length === 0) return '目录名称不能为空'
+  if (name === '.' || name === '..') return '目录名称不能为 . 或 ..'
+  if (name.includes('/') || name.includes('\\')) return '目录名称不能包含路径分隔符'
+  if (name.includes('\0')) return '目录名称不能包含 NUL 字符'
+  if (/[\u0000-\u001f\u007f]/.test(name)) return '目录名称不能包含控制字符'
+  return null
+}
+
+/** True when a path must never be recursively deleted (root, ~, home, or an ancestor of home). */
+export function isProtectedDeletionPath(target: string, home: string): boolean {
+  if (target.length === 0) return true
+  if (target === '~') return true
+  const resolved = path.resolve(target)
+  const root = path.parse(resolved).root
+  if (resolved === root) return true
+  const resolvedHome = path.resolve(home)
+  if (resolved === resolvedHome) return true
+  if (isSameOrDescendant(resolved, resolvedHome)) return true
+  return false
+}

@@ -3,7 +3,7 @@
 export const PLUGIN_NAME = 'dsh-workspace-group'
 export const PLUGIN_ID = 'dsh-workspace-group'
 export const API_PREFIX = '/api/group-spaces'
-export const STORAGE_DOMAIN = 'dshWorkspaceGroup'
+export const STORAGE_DOMAIN = 'dsh_workspace_group'
 
 /** Persisted group-space record (storage table `groups`). */
 export interface GroupSpaceRecord {

@@ -1,7 +1,10 @@
 node_modules/
 lib/
+.build/
 coverage/
 *.tgz
 .DS_Store
 *.log
 .cache/
+.dsh-test/
+.pnpm-store/

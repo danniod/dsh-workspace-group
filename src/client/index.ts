@@ -1,11 +1,91 @@
-/** Browser entry — placeholder during scaffolding; real implementation lands via the client task. */
-import type { Context } from '@deepseek-ai/cordis'
+/** Browser bundle entry: registers the three DSH slots and injects scoped styles. */
+import styles from './styles.css'
+import { DirectoryFlow } from './components/DirectoryFlow'
+import { FooterButton } from './components/FooterButton'
+import { OverlayHost } from './components/OverlayHost'
 
 export const name = 'dsh-workspace-group-client'
 export const inject = ['slots']
 
-export function apply(_ctx: Context): void {
-  // implemented in the client task
+interface SlotRegisterOptions {
+  name: string
+  id: string
+  order?: number
+  priority?: number
+}
+
+interface SlotsService {
+  register(options: SlotRegisterOptions, component: unknown): (() => void) | void
+  inject(key: string, callback: () => (() => void) | void): (() => void) | void
+}
+
+interface ClientContext {
+  slots: SlotsService
+  effect?: (execute: () => (() => void) | void, label?: string) => unknown
+}
+
+const SLOT_REGISTRATIONS: Array<{ options: SlotRegisterOptions; component: unknown }> = [
+  {
+    options: { name: 'sidebar.footer.action', id: 'workspace-group.manage', order: 50 },
+    component: FooterButton,
+  },
+  {
+    options: { name: 'shell.overlay', id: 'workspace-group.overlay' },
+    component: OverlayHost,
+  },
+  {
+    options: { name: 'sidebar.workspaces.directoryFlow', id: 'workspace-group.create-flow', priority: -10 },
+    component: DirectoryFlow,
+  },
+]
+
+function injectStyles(): () => void {
+  if (typeof document === 'undefined') return () => {}
+  const existing = document.querySelector('style[data-dsh-workspace-group]')
+  if (existing !== null) existing.remove()
+  const style = document.createElement('style')
+  style.setAttribute('data-dsh-workspace-group', '')
+  style.textContent = styles
+  document.head.appendChild(style)
+  return () => {
+    style.remove()
+  }
+}
+
+function registerSlots(ctx: ClientContext): () => void {
+  const disposers: Array<() => void> = []
+  for (const entry of SLOT_REGISTRATIONS) {
+    // A slot is only declarable by its owner plugin; inject() defers registration
+    // until that owner has declared the slot (and re-runs if it relocates).
+    const dispose = ctx.slots.inject(entry.options.name, () => ctx.slots.register(entry.options, entry.component))
+    if (typeof dispose === 'function') disposers.push(dispose)
+  }
+  return () => {
+    for (const dispose of disposers.reverse()) {
+      try {
+        dispose()
+      } catch (error) {
+        console.warn('[dsh-workspace-group] slot dispose failed', error)
+      }
+    }
+  }
+}
+
+export function apply(ctx: ClientContext): void {
+  const removeStyle = injectStyles()
+  let disposeSlots: () => void
+  try {
+    disposeSlots = registerSlots(ctx)
+  } catch (error) {
+    removeStyle()
+    throw error
+  }
+  if (typeof ctx.effect === 'function') {
+    ctx.effect(() => () => {
+      disposeSlots()
+      removeStyle()
+    }, 'dsh-workspace-group: client slots and styles')
+  }
 }
 
 export default { name, inject, apply }
