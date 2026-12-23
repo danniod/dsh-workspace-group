@@ -6,7 +6,7 @@
 
 DeepSeek Harness（DSH）工作组空间插件。把散落的工作区按「工作组空间」目录统一收拢：在组空间目录下创建工作区（目录名称与显示名称同步），提供管理工作组空间的侧栏面板，并接管内置「添加工作区」流程。
 
-当前版本 `0.1.0`：Host 服务、HTTP API、浏览器 UI 与单元测试已实现，支持 DSH `0.3.0-rc.4`（Web profile）。设计与接口文档见 [`docs/`](./docs/README.md)。
+当前版本 `0.1.1`：Host 服务、HTTP API、浏览器 UI 与单元测试已实现，支持 DSH `0.3.0-rc.4`（Web profile）。设计与接口文档见 [`docs/`](./docs/README.md)。
 
 ### 功能
 
@@ -89,7 +89,7 @@ npm run build       # lib/index.js + lib/client.js
 
 A workgroup space plugin for DeepSeek Harness (DSH). It groups scattered workspaces under user-chosen workgroup space directories: create workspaces inside a group directory with directory name and display name kept in sync, manage groups in a sidebar panel, and take over the built-in Add workspace flow.
 
-Version `0.1.0`: Host service, HTTP API, browser UI and unit tests implemented for DSH `0.3.0-rc.4` (Web profile). Design and API docs live in [`docs/`](./docs/README.md).
+Version `0.1.1`: Host service, HTTP API, browser UI and unit tests implemented for DSH `0.3.0-rc.4` (Web profile). Design and API docs live in [`docs/`](./docs/README.md).
 
 ### Features
 
