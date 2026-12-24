@@ -3,10 +3,11 @@ import styles from './styles.css'
 import { DirectoryFlow } from './components/DirectoryFlow'
 import { FooterButton } from './components/FooterButton'
 import { OverlayHost } from './components/OverlayHost'
+import { installLocale, type LocaleFace } from './i18n'
 import { patchWorkspaceBrowser } from './workspace-browser-patch'
 
 export const name = 'dsh-workspace-group-client'
-export const inject = ['slots']
+export const inject = ['slots', 'locale']
 
 interface SlotRegisterOptions {
   name: string
@@ -24,6 +25,7 @@ interface SlotsService {
 
 interface ClientContext {
   slots: SlotsService
+  locale?: LocaleFace
   effect?: (execute: () => (() => void) | void, label?: string) => unknown
 }
 
@@ -85,6 +87,7 @@ function registerSlots(ctx: ClientContext): () => void {
 
 export function apply(ctx: ClientContext): void {
   const removeStyle = injectStyles()
+  const disposeLocale = installLocale(ctx.locale)
   let disposeSlots: () => void
   let disposeBrowserPatch: () => void = () => {}
   try {
@@ -92,12 +95,14 @@ export function apply(ctx: ClientContext): void {
     disposeBrowserPatch = patchWorkspaceBrowser(ctx.slots)
   } catch (error) {
     removeStyle()
+    if (typeof disposeLocale === 'function') disposeLocale()
     throw error
   }
   if (typeof ctx.effect === 'function') {
     ctx.effect(() => () => {
       disposeBrowserPatch()
       disposeSlots()
+      if (typeof disposeLocale === 'function') disposeLocale()
       removeStyle()
     }, 'dsh-workspace-group: client slots and styles')
   }

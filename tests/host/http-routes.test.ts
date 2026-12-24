@@ -281,4 +281,47 @@ describe('HTTP /api/group-spaces routes', () => {
     expect(response.status).toBe(413)
     expect(((await json(response)).error as Record<string, unknown>).code).toBe('invalid-request')
   })
+
+  it('import/preview, import and import/dismiss drive first-run initialization', async () => {
+    const server = await startServer()
+    const source = path.join(root, 'workspace.json')
+    await fsp.writeFile(source, JSON.stringify({
+      unit: { name: 'workspace', version: 2 },
+      global: { defaultWorkspaceId: 'ws-1' },
+      tables: {
+        workspaces: {
+          'ws-1': { path: path.join(alphaDir, 'one'), title: 'One', sessionIds: ['s-1'] },
+          'ws-2': { path: path.join(betaDir, 'two'), title: 'Two', sessionIds: [] },
+        },
+      },
+    }))
+
+    const previewResponse = await fetch(server.base + API_PREFIX + '/import/preview?path=' + encodeURIComponent(source))
+    expect(previewResponse.status).toBe(200)
+    const preview = (await json(previewResponse)).preview as Record<string, unknown>
+    expect(preview.exists).toBe(true)
+    expect(preview.totalWorkspaces).toBe(2)
+    expect((preview.candidates as unknown[]).length).toBe(2)
+
+    const badMethod = await postJson(server.base + API_PREFIX + '/import/preview', {})
+    expect(badMethod.status).toBe(405)
+
+    const importResponse = await postJson(server.base + API_PREFIX + '/import', { path: source })
+    expect(importResponse.status).toBe(200)
+    const result = (await json(importResponse)).result as Record<string, unknown>
+    expect((result.created as unknown[]).length).toBe(2)
+
+    const snapshot = (await json(await fetch(server.base + API_PREFIX))).snapshot as Record<string, unknown>
+    expect(snapshot.importInitialized).toBe(true)
+    expect((snapshot.groups as unknown[]).length).toBe(2)
+
+    const dismiss = await postJson(server.base + API_PREFIX + '/import/dismiss', {})
+    expect(dismiss.status).toBe(200)
+    expect(await json(dismiss)).toEqual({ ok: true })
+
+    await fsp.writeFile(source, '{invalid')
+    const invalid = await postJson(server.base + API_PREFIX + '/import', { path: source })
+    expect(invalid.status).toBe(400)
+    expect(((await json(invalid)).error as Record<string, unknown>).code).toBe('import-source-invalid')
+  })
 })

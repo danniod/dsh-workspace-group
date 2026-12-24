@@ -4,6 +4,7 @@ import * as api from '../api'
 import { pushToast, refresh, useUiState, withPending } from '../store'
 import type { GroupSpaceView } from '../../contract'
 import { describeError, joinPath, validateDirName } from '../util'
+import { useT } from '../i18n'
 import { ModalFrame } from './Modal'
 
 export interface WorkspaceFormState {
@@ -22,9 +23,10 @@ export interface WorkspaceFormState {
 
 /**
  * Display name follows the directory name until the user edits it; manual edits
- * break the link and can be re-linked with restoreSync() ("恢复同步").
+ * break the link and can be re-linked with restoreSync().
  */
 export function useWorkspaceForm(): WorkspaceFormState {
+  const t = useT()
   const [dirName, setDirNameState] = useState('')
   const [displayName, setDisplayNameState] = useState('')
   const [overridden, setOverridden] = useState(false)
@@ -59,8 +61,8 @@ export function useWorkspaceForm(): WorkspaceFormState {
     const dirError = validateDirName(dirName)
     if (dirError !== null) return dirError
     const title = displayName.trim()
-    if (title.length > 120) return '显示名称不能超过 120 个字符'
-    if (/[\u0000-\u001f\u007f]/.test(title)) return '显示名称不能包含控制字符'
+    if (title.length > 120) return t('validate.displayNameTooLong')
+    if (/[\u0000-\u001f\u007f]/.test(title)) return t('validate.displayNameControl')
     return null
   }
 
@@ -88,6 +90,7 @@ export interface WorkspaceFieldsProps {
 }
 
 export function WorkspaceFields({ group, form, disabled = false, autoFocus = false, onSubmit }: WorkspaceFieldsProps) {
+  const t = useT()
   const dirId = useId()
   const displayId = useId()
   const preview = form.dirName.trim() !== '' ? joinPath(group.path, form.dirName.trim()) : ''
@@ -103,20 +106,20 @@ export function WorkspaceFields({ group, form, disabled = false, autoFocus = fal
   return (
     <>
       <div className="wg-field">
-        <span className="wg-label">目标组空间目录</span>
+        <span className="wg-label">{t('workspace.targetGroupDir')}</span>
         <div className="wg-readonly-path" title={group.path}>{group.path}</div>
       </div>
 
       <div className="wg-field">
         <label className="wg-label" htmlFor={dirId}>
-          目录名称 <span className="wg-req" aria-hidden={true}>*</span>
+          {t('common.dirName')} <span className="wg-req" aria-hidden={true}>*</span>
         </label>
         <input
           id={dirId}
           className="wg-input"
           type="text"
           value={form.dirName}
-          placeholder="例如 my-project（单段目录名）"
+          placeholder={t('workspace.dirPlaceholderExample')}
           maxLength={120}
           autoComplete="off"
           spellCheck={false}
@@ -130,28 +133,28 @@ export function WorkspaceFields({ group, form, disabled = false, autoFocus = fal
         {liveDirError !== null ? (
           <span className="wg-field-error" role="alert">{liveDirError}</span>
         ) : (
-          <span className="wg-hint">目录名称只能是单段名称，不能包含 / 或 \，也不能是 . 或 ..</span>
+          <span className="wg-hint">{t('workspace.dirHint')}</span>
         )}
       </div>
 
       <div className="wg-field">
         <div className="wg-label-row">
-          <label className="wg-label" htmlFor={displayId}>显示名称</label>
+          <label className="wg-label" htmlFor={displayId}>{t('common.displayName')}</label>
           <div className="wg-sync-row">
             {form.overridden ? (
               <>
-                <span className="wg-sync-row__state">已自定义（已解除同步）</span>
+                <span className="wg-sync-row__state">{t('workspace.overridden')}</span>
                 <button
                   type="button"
                   className="wg-btn wg-btn--sm wg-btn--ghost"
                   disabled={disabled}
                   onClick={form.restoreSync}
                 >
-                  恢复同步
+                  {t('workspace.restoreSync')}
                 </button>
               </>
             ) : (
-              <span className="wg-sync-row__state">同步中 · 跟随目录名称</span>
+              <span className="wg-sync-row__state">{t('workspace.synced')}</span>
             )}
           </div>
         </div>
@@ -160,7 +163,7 @@ export function WorkspaceFields({ group, form, disabled = false, autoFocus = fal
           className="wg-input"
           type="text"
           value={form.displayName}
-          placeholder={form.dirName.trim() !== '' ? form.dirName.trim() : '默认与目录名称相同'}
+          placeholder={form.dirName.trim() !== '' ? form.dirName.trim() : t('workspace.defaultDisplayName')}
           maxLength={120}
           autoComplete="off"
           disabled={disabled}
@@ -170,11 +173,11 @@ export function WorkspaceFields({ group, form, disabled = false, autoFocus = fal
       </div>
 
       <div className="wg-field">
-        <span className="wg-label">将创建的工作区目录</span>
+        <span className="wg-label">{t('workspace.targetDir')}</span>
         <div className="wg-readonly-path" title={preview !== '' ? preview : undefined}>
-          {preview !== '' ? preview : group.path + '/<目录名称>'}
+          {preview !== '' ? preview : group.path + '/' + t('workspace.dirPlaceholder')}
         </div>
-        <span className="wg-hint">若目录已存在，将直接复用并注册，不会覆盖已有文件。</span>
+        <span className="wg-hint">{t('workspace.existsHint')}</span>
       </div>
     </>
   )
@@ -186,6 +189,7 @@ export interface CreateWorkspaceDialogProps {
 }
 
 export function CreateWorkspaceDialog({ group, onClose }: CreateWorkspaceDialogProps) {
+  const t = useT()
   const state = useUiState()
   const titleId = useId()
   const form = useWorkspaceForm()
@@ -210,7 +214,7 @@ export function CreateWorkspaceDialog({ group, onClose }: CreateWorkspaceDialogP
       })
       if (!res.ran) return
       const title = res.value.title ?? displayName
-      pushToast('success', '工作区「' + title + '」已创建')
+      pushToast('success', t('workspace.toast', { name: title }))
       onClose()
     } catch (err) {
       form.setError(describeError(err))
@@ -220,8 +224,8 @@ export function CreateWorkspaceDialog({ group, onClose }: CreateWorkspaceDialogP
   return (
     <ModalFrame
       titleId={titleId}
-      title={'在「' + group.name + '」中创建工作区'}
-      subtitle="工作区目录将创建在组空间目录下，并自动加入该组空间"
+      title={t('workspace.title', { name: group.name })}
+      subtitle={t('workspace.subtitle')}
       size="md"
       onClose={busy ? undefined : onClose}
       showClose={!busy}
@@ -235,7 +239,7 @@ export function CreateWorkspaceDialog({ group, onClose }: CreateWorkspaceDialogP
               if (!busy) onClose()
             }}
           >
-            取消
+            {t('common.cancel')}
           </button>
           <button
             type="button"
@@ -244,7 +248,7 @@ export function CreateWorkspaceDialog({ group, onClose }: CreateWorkspaceDialogP
             onClick={() => { void handleSubmit() }}
           >
             {busy && <span className="wg-spinner" aria-hidden={true} />}
-            {busy ? '正在创建…' : '创建工作区'}
+            {busy ? t('workspace.creating') : t('workspace.create')}
           </button>
         </>
       }

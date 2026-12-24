@@ -5,6 +5,7 @@ import { pushToast, refresh, selectMany, useUiState, withPending } from '../stor
 import type { GroupSpaceView } from '../../contract'
 import { describeBatchFailure, describeError } from '../util'
 import { ModalFrame } from './Modal'
+import { useT } from '../i18n'
 
 export interface ConfirmDialogProps {
   title: string
@@ -22,12 +23,13 @@ export interface ConfirmDialogProps {
 }
 
 export function ConfirmDialog(props: ConfirmDialogProps) {
+  const t = useT()
   const {
     title,
     subtitle,
     children,
     confirmLabel,
-    cancelLabel = '取消',
+    cancelLabel = t('confirm.defaultCancel'),
     busyLabel,
     tone = 'danger',
     busy = false,
@@ -66,7 +68,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
           onClick={onConfirm}
         >
           {busy && <span className="wg-spinner" aria-hidden={true} />}
-          {busy ? (busyLabel ?? '处理中…') : confirmLabel}
+          {busy ? (busyLabel ?? t('confirm.defaultBusy')) : confirmLabel}
         </button>
       </div>
     </ModalFrame>
@@ -80,6 +82,7 @@ export interface DeleteGroupsDialogProps {
 
 /** Permanent deletion confirmation (removes registration + directory + sessions). */
 export function DeleteGroupsDialog({ ids, onClose }: DeleteGroupsDialogProps) {
+  const t = useT()
   const state = useUiState()
   const [error, setError] = useState<string | null>(null)
   const groups = state.snapshot?.groups ?? []
@@ -109,7 +112,10 @@ export function DeleteGroupsDialog({ ids, onClose }: DeleteGroupsDialogProps) {
         const deleted = res.value?.deletedSessions ?? 0
         pushToast(
           'success',
-          '已永久删除工作组空间「' + group.name + '」' + (deleted > 0 ? '及 ' + String(deleted) + ' 个关联会话' : ''),
+          t('confirm.toastOne', {
+            name: group.name,
+            sessions: deleted > 0 ? t('confirm.toastOneSessions', { count: deleted }) : '',
+          }),
         )
         onClose()
         return
@@ -125,10 +131,14 @@ export function DeleteGroupsDialog({ ids, onClose }: DeleteGroupsDialogProps) {
       if (result.failed.length > 0) {
         pushToast(
           'error',
-          '删除完成 ' + String(result.succeeded.length) + ' 项，失败 ' + String(result.failed.length) + ' 项：' + describeBatchFailure(result.failed[0]),
+          t('confirm.toastBatchPartial', {
+            ok: result.succeeded.length,
+            failed: result.failed.length,
+            reason: describeBatchFailure(result.failed[0]),
+          }),
         )
       } else {
-        pushToast('success', '已永久删除 ' + String(result.succeeded.length) + ' 个工作组空间及其目录')
+        pushToast('success', t('confirm.toastBatch', { count: result.succeeded.length }))
       }
       onClose()
     } catch (err) {
@@ -138,10 +148,10 @@ export function DeleteGroupsDialog({ ids, onClose }: DeleteGroupsDialogProps) {
 
   return (
     <ConfirmDialog
-      title={single ? '删除工作组空间及文件？' : '删除 ' + String(targets.length) + ' 个工作组空间及文件？'}
-      subtitle="此操作不可撤销"
-      confirmLabel={single ? '永久删除' : '永久删除 ' + String(targets.length) + ' 项'}
-      busyLabel="正在删除…"
+      title={single ? t('confirm.deleteTitle') : t('confirm.deleteBatchTitle', { count: targets.length })}
+      subtitle={t('confirm.deleteSubtitle')}
+      confirmLabel={single ? t('confirm.deleteConfirm') : t('confirm.deleteBatchConfirm', { count: targets.length })}
+      busyLabel={t('confirm.deleteBusy')}
       tone="danger"
       busy={busy}
       confirmDisabled={targets.length === 0}
@@ -154,7 +164,7 @@ export function DeleteGroupsDialog({ ids, onClose }: DeleteGroupsDialogProps) {
       }}
     >
       <p className="wg-confirm__lead">
-        将永久删除以下目录及其中的全部文件，同时移除关联的工作区与会话记录。此操作不可撤销。
+        {t('confirm.deleteDesc')}
       </p>
       <div className="wg-path-list" role="list">
         {targets.map((group) => (
@@ -165,7 +175,7 @@ export function DeleteGroupsDialog({ ids, onClose }: DeleteGroupsDialogProps) {
         ))}
       </div>
       <p className="wg-hint">
-        共 {String(totalWorkspaces)} 个工作区 · {String(totalSessions)} 个关联会话
+        {t('confirm.deleteTotals', { workspaces: totalWorkspaces, sessions: totalSessions })}
       </p>
     </ConfirmDialog>
   )

@@ -15,6 +15,7 @@ import {
   validateDirName,
   type CrossDiskDetails,
 } from '../util'
+import { useT } from '../i18n'
 import { ConfirmDialog } from './ConfirmDialog'
 import { FolderIcon, PlusIcon } from './icons'
 import { ModalFrame } from './Modal'
@@ -40,6 +41,7 @@ export interface DirectoryBrowserProps {
 
 export function DirectoryBrowser(props: DirectoryBrowserProps) {
   const { initialPath, onPathChange, busy = false, onFatalError, selectCurrent } = props
+  const t = useT()
   const state = useUiState()
   const pending = state.pending !== null
   const [inputPath, setInputPath] = useState(initialPath ?? '')
@@ -120,7 +122,7 @@ export function DirectoryBrowser(props: DirectoryBrowserProps) {
       const createdPath = res.value.path !== '' ? res.value.path : joinPath(listing.path, mkdirName.trim())
       const createdName = basename(createdPath) || mkdirName.trim()
       await load(createdPath)
-      setNotice('已创建文件夹「' + createdName + '」')
+      setNotice(t('browser.createdNotice', { name: createdName }))
     } catch (err) {
       setMkdirError(describeError(err))
     }
@@ -135,8 +137,8 @@ export function DirectoryBrowser(props: DirectoryBrowserProps) {
           className="wg-input wg-browser__path-input"
           type="text"
           value={inputPath}
-          placeholder="输入目录路径后回车跳转"
-          aria-label="目录路径"
+          placeholder={t('browser.pathPlaceholder')}
+          aria-label={t('browser.pathAria')}
           spellCheck={false}
           autoComplete="off"
           autoFocus
@@ -150,27 +152,27 @@ export function DirectoryBrowser(props: DirectoryBrowserProps) {
           }}
         />
         <button type="button" className="wg-btn wg-btn--sm wg-btn--outline" disabled={disabled || listing?.parent === null || listing === null} onClick={goParent}>
-          上级
+          {t('browser.up')}
         </button>
         <button type="button" className="wg-btn wg-btn--sm wg-btn--outline" disabled={disabled || listing === null || listing.home === ''} onClick={goHome}>
-          主目录
+          {t('browser.home')}
         </button>
         <button type="button" className="wg-btn wg-btn--sm wg-btn--outline" disabled={disabled} onClick={submitPath}>
-          前往
+          {t('browser.go')}
         </button>
       </div>
 
       {listing === null && loading && (
         <div className="wg-browser__state">
           <span className="wg-spinner" aria-hidden={true} />
-          正在读取目录…
+          {t('browser.loading')}
         </div>
       )}
 
       {listing === null && !loading && (
         <div className="wg-browser__state">
           <div className="wg-alert wg-alert--error" role="alert">
-            {error ?? '无法读取目录'}
+            {error ?? t('browser.readError')}
           </div>
           <button
             type="button"
@@ -179,7 +181,7 @@ export function DirectoryBrowser(props: DirectoryBrowserProps) {
               void load(attemptRef.current)
             }}
           >
-            重试
+            {t('common.retry')}
           </button>
         </div>
       )}
@@ -187,7 +189,7 @@ export function DirectoryBrowser(props: DirectoryBrowserProps) {
       {listing !== null && (
         <>
           <div className="wg-browser__crumbs">
-            <span className="wg-browser__label">当前目录</span>
+            <span className="wg-browser__label">{t('browser.currentDir')}</span>
             <span className="wg-browser__current" title={listing.path}>{listing.path}</span>
             {loading && <span className="wg-spinner" aria-hidden={true} />}
           </div>
@@ -202,14 +204,14 @@ export function DirectoryBrowser(props: DirectoryBrowserProps) {
                   void load(attemptRef.current)
                 }}
               >
-                重试
+                {t('common.retry')}
               </button>
             </div>
           )}
 
-          <div className="wg-browser__list" aria-label="当前目录的子目录">
+          <div className="wg-browser__list" aria-label={t('browser.subdirsAria')}>
             {listing.entries.length === 0 ? (
-              <div className="wg-browser__empty">{loading ? '正在读取…' : '此目录下没有子目录'}</div>
+              <div className="wg-browser__empty">{loading ? t('browser.reading') : t('browser.noSubdirs')}</div>
             ) : (
               listing.entries.map((entry) => (
                 <button
@@ -229,7 +231,7 @@ export function DirectoryBrowser(props: DirectoryBrowserProps) {
             )}
           </div>
 
-          {listing.truncated && <div className="wg-hint">子目录较多，仅显示前一部分；可直接输入路径跳转。</div>}
+          {listing.truncated && <div className="wg-hint">{t('browser.truncated')}</div>}
 
           <div className="wg-browser__actions">
             <button
@@ -243,7 +245,7 @@ export function DirectoryBrowser(props: DirectoryBrowserProps) {
               }}
             >
               <PlusIcon width={14} height={14} />
-              {mkdirOpen ? '收起新建' : '新建文件夹'}
+              {mkdirOpen ? t('browser.hideMkdir') : t('browser.newFolder')}
             </button>
             {selectCurrent !== undefined && (
               <button
@@ -253,7 +255,7 @@ export function DirectoryBrowser(props: DirectoryBrowserProps) {
                 disabled={disabled || selectCurrent.disabled === true}
                 onClick={() => selectCurrent.onSelect(listing.path)}
               >
-                {selectCurrent.selected === true ? '已选择当前目录' : selectCurrent.label}
+                {selectCurrent.selected === true ? t('browser.selectedCurrent') : selectCurrent.label}
               </button>
             )}
           </div>
@@ -264,8 +266,8 @@ export function DirectoryBrowser(props: DirectoryBrowserProps) {
                 className="wg-input"
                 type="text"
                 value={mkdirName}
-                placeholder="新文件夹名称"
-                aria-label="新文件夹名称"
+                placeholder={t('browser.newFolderName')}
+                aria-label={t('browser.newFolderName')}
                 maxLength={120}
                 autoFocus
                 disabled={pending}
@@ -288,7 +290,7 @@ export function DirectoryBrowser(props: DirectoryBrowserProps) {
                 }}
               />
               <button type="button" className="wg-btn wg-btn--sm wg-btn--primary" disabled={pending} onClick={() => { void handleMkdir() }}>
-                {pending ? '创建中…' : '创建'}
+                {pending ? t('common.creating') : t('common.create')}
               </button>
               <button
                 type="button"
@@ -300,7 +302,7 @@ export function DirectoryBrowser(props: DirectoryBrowserProps) {
                   setMkdirError(null)
                 }}
               >
-                取消
+                {t('common.cancel')}
               </button>
             </div>
           )}
@@ -334,6 +336,7 @@ export interface CreateGroupFormProps {
 
 export function CreateGroupForm(props: CreateGroupFormProps) {
   const { initialPath, onCreated, onCancel, showCancel = true, onFatalError } = props
+  const t = useT()
   const state = useUiState()
   const pending = state.pending !== null
   const nameId = useId()
@@ -350,16 +353,16 @@ export function CreateGroupForm(props: CreateGroupFormProps) {
   const handleSubmit = async (): Promise<void> => {
     if (pending) return
     if (selectedPath === null) {
-      setError('请先点击「选择当前目录」确认要使用的目录')
+      setError(t('browser.selectFirst'))
       return
     }
     const effectiveName = nameValue.trim()
     if (effectiveName.length > 120) {
-      setError('显示名称不能超过 120 个字符')
+      setError(t('validate.displayNameTooLong'))
       return
     }
     if (/[\u0000-\u001f\u007f]/.test(effectiveName)) {
-      setError('显示名称不能包含控制字符')
+      setError(t('validate.displayNameControl'))
       return
     }
     setError(null)
@@ -371,7 +374,7 @@ export function CreateGroupForm(props: CreateGroupFormProps) {
         return snap?.groups.find((item) => item.id === created.id) ?? created
       })
       if (!res.ran) return
-      pushToast('success', '工作组空间「' + res.value.name + '」已创建')
+      pushToast('success', t('browser.toastCreated', { name: res.value.name }))
       onCreated(res.value)
     } catch (err) {
       setError(describeError(err))
@@ -381,7 +384,7 @@ export function CreateGroupForm(props: CreateGroupFormProps) {
   return (
     <div className="wg-form-stack">
       <div className="wg-field">
-        <span className="wg-label">选择目录</span>
+        <span className="wg-label">{t('browser.selectDirectory')}</span>
         <DirectoryBrowser
           initialPath={initialPath}
           onFatalError={onFatalError}
@@ -391,7 +394,7 @@ export function CreateGroupForm(props: CreateGroupFormProps) {
             setError(null)
           }}
           selectCurrent={{
-            label: '选择当前目录',
+            label: t('common.selectCurrentDirectory'),
             selected: selectedPath !== null && selectedPath === currentPath,
             disabled: pending,
             onSelect: (picked) => {
@@ -405,7 +408,7 @@ export function CreateGroupForm(props: CreateGroupFormProps) {
 
       <div className="wg-field">
         <div className="wg-label-row">
-          <label className="wg-label" htmlFor={nameId}>显示名称</label>
+          <label className="wg-label" htmlFor={nameId}>{t('common.displayName')}</label>
           {nameEdited && (
             <button
               type="button"
@@ -416,7 +419,7 @@ export function CreateGroupForm(props: CreateGroupFormProps) {
                 setName('')
               }}
             >
-              恢复默认
+              {t('browser.restoreDefault')}
             </button>
           )}
         </div>
@@ -426,7 +429,7 @@ export function CreateGroupForm(props: CreateGroupFormProps) {
           className="wg-input"
           type="text"
           value={nameValue}
-          placeholder={selectedPath !== null ? (basename(selectedPath) || '默认显示名称') : '默认使用所选目录名'}
+          placeholder={selectedPath !== null ? (basename(selectedPath) || t('browser.defaultName')) : t('browser.useSelectedName')}
           maxLength={120}
           autoComplete="off"
           disabled={pending}
@@ -442,13 +445,13 @@ export function CreateGroupForm(props: CreateGroupFormProps) {
             }
           }}
         />
-        <span className="wg-hint">未手动修改时，显示名称跟随所选目录名（basename）。</span>
+        <span className="wg-hint">{t('browser.nameHint')}</span>
       </div>
 
       <div className="wg-field">
-        <span className="wg-label">将创建的工作组空间路径</span>
+        <span className="wg-label">{t('browser.groupPath')}</span>
         <div className="wg-readonly-path" title={selectedPath ?? undefined}>
-          {selectedPath ?? '尚未选择目录，请点击「选择当前目录」。'}
+          {selectedPath ?? t('browser.noPathSelected')}
         </div>
       </div>
 
@@ -468,7 +471,7 @@ export function CreateGroupForm(props: CreateGroupFormProps) {
               if (!pending) onCancel()
             }}
           >
-            取消
+            {t('common.cancel')}
           </button>
         )}
         <button
@@ -478,7 +481,7 @@ export function CreateGroupForm(props: CreateGroupFormProps) {
           onClick={() => { void handleSubmit() }}
         >
           {pending && <span className="wg-spinner" aria-hidden={true} />}
-          {pending ? '正在创建…' : '创建工作组空间'}
+          {pending ? t('common.creating') : t('browser.createGroup')}
         </button>
       </div>
     </div>
@@ -494,14 +497,15 @@ export interface CreateGroupModalProps {
 }
 
 export function CreateGroupModal({ onClose }: CreateGroupModalProps) {
+  const t = useT()
   const state = useUiState()
   const titleId = useId()
   const busy = state.pending !== null
   return (
     <ModalFrame
       titleId={titleId}
-      title="新建工作组空间"
-      subtitle="选择一个现有目录作为组空间目录，并设置显示名称"
+      title={t('browser.createTitle')}
+      subtitle={t('browser.createSubtitle')}
       size="lg"
       onClose={busy ? undefined : onClose}
       showClose={!busy}
@@ -525,6 +529,7 @@ export interface MoveGroupModalProps {
 }
 
 export function MoveGroupModal({ group, onClose }: MoveGroupModalProps) {
+  const t = useT()
   const state = useUiState()
   const titleId = useId()
   const busy = state.pending !== null
@@ -547,7 +552,7 @@ export function MoveGroupModal({ group, onClose }: MoveGroupModalProps) {
         return result
       })
       if (!res.ran) return
-      pushToast('success', '已移动工作组空间「' + group.name + '」至 ' + res.value.to)
+      pushToast('success', t('browser.toastMoved', { name: group.name, path: res.value.to }))
       setCrossDisk(null)
       onClose()
     } catch (err) {
@@ -569,8 +574,8 @@ export function MoveGroupModal({ group, onClose }: MoveGroupModalProps) {
     <>
       <ModalFrame
         titleId={titleId}
-        title={'移动工作组空间「' + group.name + '」'}
-        subtitle="选择新的父目录；移动后组空间目录保留原目录名"
+        title={t('browser.moveTitle', { name: group.name })}
+        subtitle={t('browser.moveSubtitle')}
         size="lg"
         onClose={busy ? undefined : onClose}
         showClose={!busy}
@@ -584,7 +589,7 @@ export function MoveGroupModal({ group, onClose }: MoveGroupModalProps) {
                 if (!busy) onClose()
               }}
             >
-              取消
+              {t('common.cancel')}
             </button>
             <button
               type="button"
@@ -593,18 +598,18 @@ export function MoveGroupModal({ group, onClose }: MoveGroupModalProps) {
               onClick={() => { void runMove(false) }}
             >
               {busy && crossDisk === null && <span className="wg-spinner" aria-hidden={true} />}
-              {busy && crossDisk === null ? '正在移动…' : '移动目录'}
+              {busy && crossDisk === null ? t('browser.moving') : t('browser.move')}
             </button>
           </>
         }
       >
         <div className="wg-field">
-          <span className="wg-label">当前路径</span>
+          <span className="wg-label">{t('browser.currentPath')}</span>
           <div className="wg-readonly-path" title={group.path}>{group.path}</div>
         </div>
 
         <div className="wg-field">
-          <span className="wg-label">选择新的父目录</span>
+          <span className="wg-label">{t('browser.newParent')}</span>
           <DirectoryBrowser
             initialPath={parentPath(group.path)}
             busy={busy}
@@ -614,7 +619,7 @@ export function MoveGroupModal({ group, onClose }: MoveGroupModalProps) {
               setError(null)
             }}
             selectCurrent={{
-              label: '选择当前目录',
+              label: t('common.selectCurrentDirectory'),
               selected: selectedPath !== null && selectedPath === currentPath,
               disabled: busy,
               onSelect: (picked) => {
@@ -626,13 +631,13 @@ export function MoveGroupModal({ group, onClose }: MoveGroupModalProps) {
         </div>
 
         <div className="wg-field">
-          <span className="wg-label">移动后的新路径</span>
+          <span className="wg-label">{t('browser.newPath')}</span>
           <div className={cx('wg-readonly-path', targetPath === null && 'wg-readonly-path--muted')} title={targetPath ?? undefined}>
-            {targetPath ?? '尚未选择目标目录，请先点击「选择当前目录」。'}
+            {targetPath ?? t('browser.noTargetSelected')}
           </div>
           {sameLocation && (
             <div className="wg-alert wg-alert--warn" role="status">
-              目标路径与当前位置相同，请选择其他目录。
+              {t('browser.samePath')}
             </div>
           )}
         </div>
@@ -646,10 +651,10 @@ export function MoveGroupModal({ group, onClose }: MoveGroupModalProps) {
 
       {crossDisk !== null && targetPath !== null && (
         <ConfirmDialog
-          title="跨磁盘移动可能耗时较长"
-          subtitle="跨磁盘移动会改变目录路径与会话归属"
-          confirmLabel="仍要移动"
-          busyLabel="正在移动…"
+          title={t('browser.crossDiskTitle')}
+          subtitle={t('browser.crossDiskSubtitle')}
+          confirmLabel={t('browser.crossDiskConfirm')}
+          busyLabel={t('browser.moving')}
           tone="primary"
           busy={busy}
           error={error}
@@ -663,38 +668,38 @@ export function MoveGroupModal({ group, onClose }: MoveGroupModalProps) {
           }}
         >
           <p className="wg-confirm__lead">
-            源与目标位于不同磁盘，需要「复制 → 校验 → 删除源」，可能需要较长时间；移动后原路径下的会话将落入「未分组」。
+            {t('browser.crossDiskDesc')}
           </p>
           <dl className="wg-detail-list">
             <div className="wg-detail-list__row">
-              <dt>源目录</dt>
+              <dt>{t('browser.sourceDir')}</dt>
               <dd title={typeof details.from === 'string' ? details.from : group.path}>
                 {typeof details.from === 'string' ? details.from : group.path}
               </dd>
             </div>
             <div className="wg-detail-list__row">
-              <dt>目标目录</dt>
+              <dt>{t('browser.targetDir')}</dt>
               <dd title={typeof details.to === 'string' ? details.to : targetPath}>
                 {typeof details.to === 'string' ? details.to : targetPath}
               </dd>
             </div>
             <div className="wg-detail-list__row">
-              <dt>受影响工作区</dt>
-              <dd>{String(affectedWorkspaces)} 个</dd>
+              <dt>{t('browser.affectedWorkspaces')}</dt>
+              <dd>{t('browser.count', { count: affectedWorkspaces })}</dd>
             </div>
             <div className="wg-detail-list__row">
-              <dt>受影响会话</dt>
-              <dd>{String(affectedSessions)} 个（原路径下的会话将转为「未分组」）</dd>
+              <dt>{t('browser.affectedSessions')}</dt>
+              <dd>{t('browser.affectedSessionsDesc', { count: affectedSessions })}</dd>
             </div>
             {fileCount !== undefined && (
               <div className="wg-detail-list__row">
-                <dt>文件数量</dt>
-                <dd>{String(fileCount)} 个</dd>
+                <dt>{t('browser.fileCount')}</dt>
+                <dd>{t('browser.count', { count: fileCount })}</dd>
               </div>
             )}
             {totalBytes !== undefined && (
               <div className="wg-detail-list__row">
-                <dt>文件总大小</dt>
+                <dt>{t('browser.totalSize')}</dt>
                 <dd>{formatBytes(totalBytes)}</dd>
               </div>
             )}

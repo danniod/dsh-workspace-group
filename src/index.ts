@@ -19,11 +19,13 @@ export { GroupSpaceService } from './group-space-service.js'
 export { createGroupSpaceHandler, registerGroupSpaceRoutes } from './http-routes.js'
 export { DomainGroupSpaceStore, groupSpaceDomainSpec } from './storage.js'
 export { RegistryWorkspaceBridge } from './workspace-bridge.js'
+export { parseWorkspaceJson, resolveImportCandidates } from './workspace-json-import.js'
 export { API_PREFIX, ERROR_CODES, PLUGIN_ID, PLUGIN_NAME, STORAGE_DOMAIN } from './contract.js'
 export type {
   BatchFailure, BatchRequest, BatchResult, CreateGroupRequest, CreateWorkspaceRequest,
   DeleteGroupRequest, DeleteResult, GroupSpaceGlobal, GroupSpaceRecord, GroupSpaceView,
-  GroupSpacesSnapshot, MoveGroupRequest, MoveResult, PickerEntry, PickerListing,
+  GroupSpacesSnapshot, ImportCandidate, ImportCreatedGroup, ImportPreview, ImportRequest,
+  ImportResult, ImportSkippedEntry, MoveGroupRequest, MoveResult, PickerEntry, PickerListing,
   PluginConfig, RemoveGroupRequest, RemoveMode, RemoveResult, UpdateGroupRequest,
   WorkspaceSummary,
 } from './contract.js'

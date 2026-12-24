@@ -25,6 +25,7 @@ import {
   validateDisplayName,
 } from '../util'
 import { ChevronDownIcon, CloseIcon, FolderGroupIcon, PlusIcon, SearchIcon } from './icons'
+import { useT } from '../i18n'
 
 function matchesQuery(group: GroupSpaceView, query: string): boolean {
   const needle = query.trim().toLowerCase()
@@ -55,6 +56,7 @@ interface GroupItemProps {
 }
 
 function GroupItem(props: GroupItemProps) {
+  const t = useT()
   const {
     group,
     selected,
@@ -87,20 +89,20 @@ function GroupItem(props: GroupItemProps) {
           className="wg-checkbox"
           type="checkbox"
           checked={selected}
-          aria-label={'选择工作组空间 ' + group.name}
+          aria-label={t('panel.selectGroupAria', { name: group.name })}
           onChange={(event) => onToggleSelect(event.target.checked)}
         />
         <div className="wg-group__body">
           <div className="wg-group__titleline">
             <span className="wg-group__name" title={group.name}>{group.name}</span>
-            {group.isDefault && <span className="wg-badge wg-badge--default">默认</span>}
-            {group.archived && <span className="wg-badge wg-badge--archived">已归档</span>}
+            {group.isDefault && <span className="wg-badge wg-badge--default">{t('panel.badgeDefault')}</span>}
+            {group.archived && <span className="wg-badge wg-badge--archived">{t('panel.badgeArchived')}</span>}
           </div>
           <div className="wg-group__path" title={group.path}>{group.path}</div>
           <div className="wg-group__meta">
-            <span>工作区 {String(group.workspaceCount)}</span>
+            <span>{t('common.workspaces', { count: group.workspaceCount })}</span>
             <span aria-hidden={true}>·</span>
-            <span>会话 {String(group.sessionCount)}</span>
+            <span>{t('common.sessions', { count: group.sessionCount })}</span>
           </div>
 
           {renaming && (
@@ -111,7 +113,7 @@ function GroupItem(props: GroupItemProps) {
                 value={renameValue}
                 autoFocus
                 maxLength={120}
-                aria-label="新的显示名称"
+                aria-label={t('panel.newRenameAria')}
                 aria-invalid={renameError !== null}
                 disabled={pending}
                 onChange={(event) => onRenameValue(event.target.value)}
@@ -128,10 +130,10 @@ function GroupItem(props: GroupItemProps) {
                 }}
               />
               <button type="button" className="wg-btn wg-btn--sm wg-btn--primary" disabled={pending} onClick={onSubmitRename}>
-                保存
+                {t('common.save')}
               </button>
               <button type="button" className="wg-btn wg-btn--sm wg-btn--outline" disabled={pending} onClick={onCancelRename}>
-                取消
+                {t('common.cancel')}
               </button>
               {renameError !== null && (
                 <div className="wg-alert wg-alert--error wg-rename__error" role="alert">
@@ -146,56 +148,56 @@ function GroupItem(props: GroupItemProps) {
               type="button"
               className="wg-btn wg-btn--sm wg-btn--ghost"
               disabled={pending || renaming}
-              aria-label={'改名 ' + group.name}
+              aria-label={t('panel.renameAria', { name: group.name })}
               onClick={onStartRename}
             >
-              改名
+              {t('common.rename')}
             </button>
             <button
               type="button"
               className="wg-btn wg-btn--sm wg-btn--ghost"
               disabled={pending}
-              aria-label={'移动目录 ' + group.name}
+              aria-label={t('panel.moveAria', { name: group.name })}
               onClick={onMove}
             >
-              移动目录
+              {t('common.moveDirectory')}
             </button>
             <button
               type="button"
               className="wg-btn wg-btn--sm wg-btn--ghost"
               disabled={pending}
-              aria-label={(group.archived ? '取消归档 ' : '归档 ') + group.name}
+              aria-label={t(group.archived ? 'panel.unarchiveAria' : 'panel.archiveAria', { name: group.name })}
               onClick={onToggleArchive}
             >
-              {group.archived ? '取消归档' : '归档'}
+              {group.archived ? t('common.unarchive') : t('common.archive')}
             </button>
             <button
               type="button"
               className="wg-btn wg-btn--sm wg-btn--ghost"
               disabled={pending || group.isDefault}
-              aria-label={'设为默认 ' + group.name}
-              title="设为默认后，该组空间会作为快捷创建入口"
+              aria-label={t('panel.setDefaultAria', { name: group.name })}
+              title={t('panel.setDefaultTitle')}
               onClick={onSetDefault}
             >
-              {group.isDefault ? '当前默认' : '设为默认'}
+              {group.isDefault ? t('common.currentDefault') : t('common.setDefault')}
             </button>
             <button
               type="button"
               className="wg-btn wg-btn--sm wg-btn--ghost"
               disabled={pending}
-              aria-label={'移除 ' + group.name}
+              aria-label={t('panel.removeAria', { name: group.name })}
               onClick={onRemove}
             >
-              移除
+              {t('common.remove')}
             </button>
             <button
               type="button"
               className="wg-btn wg-btn--sm wg-btn--danger-ghost"
               disabled={pending}
-              aria-label={'删除 ' + group.name}
+              aria-label={t('panel.deleteAria', { name: group.name })}
               onClick={onDelete}
             >
-              删除
+              {t('common.delete')}
             </button>
           </div>
         </div>
@@ -203,7 +205,7 @@ function GroupItem(props: GroupItemProps) {
           type="button"
           className="wg-icon-btn wg-group__expand"
           aria-expanded={expanded}
-          aria-label={(expanded ? '收起工作区列表 ' : '展开工作区列表 ') + group.name}
+          aria-label={t(expanded ? 'panel.collapseAria' : 'panel.expandAria', { name: group.name })}
           onClick={onToggleExpand}
         >
           <ChevronDownIcon width={16} height={16} className={cx('wg-chevron', expanded && 'wg-chevron--open')} />
@@ -213,20 +215,20 @@ function GroupItem(props: GroupItemProps) {
       {expanded && (
         <div className="wg-group__expanded">
           <div className="wg-group__expanded-head">
-            <span className="wg-label">工作区（{String(group.workspaces.length)}）</span>
+            <span className="wg-label">{t('common.workspaceCount', { count: group.workspaces.length })}</span>
             <button
               type="button"
               className="wg-btn wg-btn--sm wg-btn--outline"
               disabled={pending}
-              aria-label={'在 ' + group.name + ' 中创建工作区'}
+              aria-label={t('panel.createInGroupAria', { name: group.name })}
               onClick={onCreateWorkspace}
             >
               <PlusIcon width={14} height={14} />
-              创建工作区
+              {t('common.createWorkspace')}
             </button>
           </div>
           {group.workspaces.length === 0 ? (
-            <div className="wg-hint">该组空间下还没有工作区，点击「创建工作区」新建或加入一个目录。</div>
+            <div className="wg-hint">{t('panel.noWorkspacesHint')}</div>
           ) : (
             <ul className="wg-ws-list">
               {group.workspaces.map((ws) => (
@@ -235,7 +237,7 @@ function GroupItem(props: GroupItemProps) {
                     <span className="wg-ws__title" title={ws.title}>{ws.title !== '' ? ws.title : basename(ws.path)}</span>
                     <span className="wg-ws__path" title={ws.path}>{ws.path}</span>
                   </div>
-                  <span className="wg-badge wg-badge--count">会话 {String(ws.sessionIds.length)}</span>
+                  <span className="wg-badge wg-badge--count">{t('common.sessions', { count: ws.sessionIds.length })}</span>
                 </li>
               ))}
             </ul>
@@ -247,6 +249,7 @@ function GroupItem(props: GroupItemProps) {
 }
 
 export function ManagerPanel() {
+  const t = useT()
   const state = useUiState()
   const titleId = useId()
   const searchRef = useRef<HTMLInputElement | null>(null)
@@ -306,7 +309,7 @@ export function ManagerPanel() {
 
   const submitRename = async (group: GroupSpaceView): Promise<void> => {
     if (pending) return
-    const invalid = validateDisplayName(renameValue, '显示名称')
+    const invalid = validateDisplayName(renameValue, t('common.displayName'))
     if (invalid !== null) {
       setRenameError(invalid)
       return
@@ -323,7 +326,7 @@ export function ManagerPanel() {
         await refresh()
       })
       if (!res.ran) return
-      pushToast('success', '已重命名为「' + nextName + '」')
+      pushToast('success', t('panel.toastRenamed', { name: nextName }))
       cancelRename()
     } catch (err) {
       setRenameError(describeError(err))
@@ -338,7 +341,9 @@ export function ManagerPanel() {
         await refresh()
       })
       if (!res.ran) return
-      pushToast('success', group.archived ? '已取消归档「' + group.name + '」' : '已归档「' + group.name + '」')
+      pushToast('success', group.archived
+        ? t('panel.toastUnarchived', { name: group.name })
+        : t('panel.toastArchived', { name: group.name }))
     } catch (err) {
       pushToast('error', describeError(err))
     }
@@ -352,7 +357,7 @@ export function ManagerPanel() {
         await refresh()
       })
       if (!res.ran) return
-      pushToast('success', '已将「' + group.name + '」设为默认组空间')
+      pushToast('success', t('panel.toastDefault', { name: group.name }))
     } catch (err) {
       pushToast('error', describeError(err))
     }
@@ -361,7 +366,7 @@ export function ManagerPanel() {
   const runBatch = async (op: 'archive' | 'unarchive'): Promise<void> => {
     if (pending || selectedIds.length === 0) return
     const ids = [...selectedIds]
-    const label = op === 'archive' ? '归档' : '取消归档'
+    const label = op === 'archive' ? t('common.archive') : t('common.unarchive')
     try {
       const res = await withPending('batch:' + op, async () => {
         const result = await api.batch(op, ids)
@@ -374,11 +379,16 @@ export function ManagerPanel() {
       if (result.failed.length > 0) {
         pushToast(
           'error',
-          label + '完成 ' + String(result.succeeded.length) + ' 项，失败 ' + String(result.failed.length) + ' 项：' + describeBatchFailure(result.failed[0]),
+          t('panel.toastBatchPartial', {
+            op: label,
+            ok: result.succeeded.length,
+            failed: result.failed.length,
+            reason: describeBatchFailure(result.failed[0]),
+          }),
         )
       } else {
         clearSelection()
-        pushToast('success', label + '完成，共 ' + String(result.succeeded.length) + ' 项')
+        pushToast('success', t('panel.toastBatch', { op: label, count: result.succeeded.length }))
       }
     } catch (err) {
       pushToast('error', describeError(err))
@@ -405,13 +415,13 @@ export function ManagerPanel() {
       <aside className="wg-panel" role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
         <header className="wg-panel__head">
           <div className="wg-panel__heading">
-            <h2 id={titleId} className="wg-panel__title">工作组空间管理</h2>
+            <h2 id={titleId} className="wg-panel__title">{t('panel.title')}</h2>
             <p className="wg-panel__sub">
-              统一管理工作组空间目录、工作区与关联会话
-              {defaultGroup !== undefined ? ' · 默认：' + defaultGroup.name : ' · 尚未设置默认组空间'}
+              {t('panel.subtitle') +
+                (defaultGroup !== undefined ? t('panel.defaultSuffix', { name: defaultGroup.name }) : t('panel.noDefaultSuffix'))}
             </p>
           </div>
-          <button type="button" className="wg-icon-btn" aria-label="关闭工作组空间管理面板" onClick={closePanel}>
+          <button type="button" className="wg-icon-btn" aria-label={t('panel.closeAria')} onClick={closePanel}>
             <CloseIcon width={18} height={18} />
           </button>
         </header>
@@ -426,15 +436,15 @@ export function ManagerPanel() {
               className="wg-input wg-search__input"
               type="search"
               value={state.search}
-              placeholder="搜索显示名或路径…"
-              aria-label="搜索工作组空间（显示名或路径）"
+              placeholder={t('panel.searchPlaceholder')}
+              aria-label={t('panel.searchAria')}
               onChange={(event) => setSearch(event.target.value)}
             />
             {state.search !== '' && (
               <button
                 type="button"
                 className="wg-icon-btn wg-search__clear"
-                aria-label="清空搜索"
+                aria-label={t('common.clearSearch')}
                 onClick={() => setSearch('')}
               >
                 <CloseIcon width={12} height={12} />
@@ -448,24 +458,34 @@ export function ManagerPanel() {
               checked={state.showArchived}
               onChange={(event) => setShowArchived(event.target.checked)}
             />
-            <span>显示已归档</span>
+            <span>{t('common.showArchived')}</span>
           </label>
           <button
             type="button"
+            className="wg-btn wg-btn--outline"
+            aria-label={t('panel.importAria')}
+            title={t('panel.importTitle')}
+            onClick={() => setDialog({ kind: 'import', firstRun: false })}
+          >
+            <FolderGroupIcon width={16} height={16} />
+            {t('common.importFromJson')}
+          </button>
+          <button
+            type="button"
             className="wg-btn wg-btn--primary"
-            aria-label="新建工作组空间"
+            aria-label={t('common.newGroup')}
             onClick={() => setDialog({ kind: 'create-group' })}
           >
             <PlusIcon width={16} height={16} />
-            新建工作组空间
+            {t('common.newGroup')}
           </button>
         </div>
 
         {state.error !== null && (
           <div className="wg-panel__banner wg-alert wg-alert--error" role="alert">
-            <span className="wg-alert__text">加载失败：{state.error}</span>
+            <span className="wg-alert__text">{t('panel.loadError', { error: state.error })}</span>
             <button type="button" className="wg-btn wg-btn--sm wg-btn--ghost" onClick={() => { void refresh() }}>
-              重试
+              {t('common.retry')}
             </button>
           </div>
         )}
@@ -474,26 +494,26 @@ export function ManagerPanel() {
           {snapshot === null && state.loading && (
             <div className="wg-empty">
               <span className="wg-spinner" aria-hidden={true} />
-              正在加载工作组空间…
+              {t('panel.loading')}
             </div>
           )}
 
           {snapshot === null && !state.loading && state.error === null && (
             <div className="wg-empty">
-              <div className="wg-empty__title">暂无数据</div>
-              <div className="wg-empty__desc">点击「重试」加载工作组空间。</div>
+              <div className="wg-empty__title">{t('panel.noDataTitle')}</div>
+              <div className="wg-empty__desc">{t('panel.noDataDesc')}</div>
               <button type="button" className="wg-btn wg-btn--primary" onClick={() => { void refresh() }}>
-                重试
+                {t('common.retry')}
               </button>
             </div>
           )}
 
           {snapshot === null && !state.loading && state.error !== null && (
             <div className="wg-empty">
-              <div className="wg-empty__title">无法加载工作组空间</div>
+              <div className="wg-empty__title">{t('panel.loadFailedTitle')}</div>
               <div className="wg-empty__desc">{state.error}</div>
               <button type="button" className="wg-btn wg-btn--primary" onClick={() => { void refresh() }}>
-                重新加载
+                {t('common.reload')}
               </button>
             </div>
           )}
@@ -503,28 +523,31 @@ export function ManagerPanel() {
               <FolderGroupIcon width={30} height={30} />
               {groups.length === 0 ? (
                 <>
-                  <div className="wg-empty__title">还没有工作组空间</div>
-                  <div className="wg-empty__desc">点击「新建工作组空间」，选择一个已存在的目录即可开始分组管理。</div>
+                  <div className="wg-empty__title">{t('panel.emptyTitle')}</div>
+                  <div className="wg-empty__desc">{t('panel.emptyDesc')}</div>
+                  <button type="button" className="wg-btn wg-btn--outline" onClick={() => setDialog({ kind: 'import', firstRun: false })}>
+                    {t('common.importFromJson')}
+                  </button>
                   <button type="button" className="wg-btn wg-btn--primary" onClick={() => setDialog({ kind: 'create-group' })}>
-                    新建工作组空间
+                    {t('common.newGroup')}
                   </button>
                 </>
               ) : state.search.trim() !== '' ? (
                 <>
-                  <div className="wg-empty__title">没有匹配的工作组空间</div>
+                  <div className="wg-empty__title">{t('panel.noMatchTitle')}</div>
                   <div className="wg-empty__desc">
-                    尝试调整搜索关键词{!state.showArchived ? '，或打开「显示已归档」查看已归档项' : ''}。
+                    {t('panel.noMatchDesc', { suffix: !state.showArchived ? t('panel.noMatchShowArchived') : '' })}
                   </div>
                   <button type="button" className="wg-btn wg-btn--outline" onClick={() => setSearch('')}>
-                    清空搜索
+                    {t('common.clearSearch')}
                   </button>
                 </>
               ) : (
                 <>
-                  <div className="wg-empty__title">暂无未归档的工作组空间</div>
-                  <div className="wg-empty__desc">当前列表只显示未归档项，打开「显示已归档」可查看全部。</div>
+                  <div className="wg-empty__title">{t('panel.noActiveTitle')}</div>
+                  <div className="wg-empty__desc">{t('panel.noActiveDesc')}</div>
                   <button type="button" className="wg-btn wg-btn--outline" onClick={() => setShowArchived(true)}>
-                    显示已归档
+                    {t('common.showArchived')}
                   </button>
                 </>
               )}
@@ -540,17 +563,17 @@ export function ManagerPanel() {
                     className="wg-checkbox"
                     type="checkbox"
                     checked={allSelected}
-                    aria-label="全选当前可见的工作组空间"
+                    aria-label={t('panel.selectAllAria')}
                     onChange={(event) => selectMany(visibleGroups.map((group) => group.id), event.target.checked)}
                   />
-                  <span>全选</span>
+                  <span>{t('panel.selectAll')}</span>
                 </label>
                 <span className="wg-list-head__count">
-                  显示 {String(visibleGroups.length)} / {String(groups.length)} 个
+                  {t('common.showingCount', { visible: visibleGroups.length, total: groups.length })}
                   {state.loading && <span className="wg-spinner wg-spinner--muted" aria-hidden={true} />}
                 </span>
               </div>
-              <div className="wg-list" role="list" aria-label="工作组空间列表">
+              <div className="wg-list" role="list" aria-label={t('panel.listAria')}>
                 {visibleGroups.map((group) => (
                   <GroupItem
                     key={group.id}
@@ -588,15 +611,15 @@ export function ManagerPanel() {
         </div>
 
         {selectedIds.length > 0 && (
-          <div className="wg-batch" role="region" aria-label="批处理操作">
-            <span className="wg-batch__count">已选 {String(selectedIds.length)} 项</span>
+          <div className="wg-batch" role="region" aria-label={t('panel.batchAria')}>
+            <span className="wg-batch__count">{t('common.selectedCount', { count: selectedIds.length })}</span>
             <button
               type="button"
               className="wg-btn wg-btn--sm wg-btn--outline"
               disabled={pending}
               onClick={() => { void runBatch('archive') }}
             >
-              归档
+              {t('common.archive')}
             </button>
             <button
               type="button"
@@ -604,7 +627,7 @@ export function ManagerPanel() {
               disabled={pending}
               onClick={() => { void runBatch('unarchive') }}
             >
-              取消归档
+              {t('common.unarchive')}
             </button>
             <button
               type="button"
@@ -612,7 +635,7 @@ export function ManagerPanel() {
               disabled={pending}
               onClick={() => setDialog({ kind: 'remove', ids: [...selectedIds] })}
             >
-              移除
+              {t('common.remove')}
             </button>
             <button
               type="button"
@@ -620,16 +643,16 @@ export function ManagerPanel() {
               disabled={pending}
               onClick={() => setDialog({ kind: 'delete', ids: [...selectedIds] })}
             >
-              删除
+              {t('common.delete')}
             </button>
             <button
               type="button"
               className="wg-btn wg-btn--sm wg-btn--ghost"
               disabled={pending}
-              aria-label="清除已选"
+              aria-label={t('panel.clearSelection')}
               onClick={clearSelection}
             >
-              清除选择
+              {t('panel.clearSelection')}
             </button>
           </div>
         )}

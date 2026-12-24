@@ -7,6 +7,7 @@ import { describeError } from './util'
 export type DialogState =
   | { kind: 'none' }
   | { kind: 'create-group' }
+  | { kind: 'import'; firstRun: boolean }
   | { kind: 'move-group'; groupId: string }
   | { kind: 'create-workspace'; groupId: string }
   | { kind: 'remove'; ids: string[] }

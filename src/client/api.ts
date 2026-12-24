@@ -11,6 +11,12 @@ import {
   type DeleteResult,
   type GroupSpacesSnapshot,
   type GroupSpaceView,
+  type ImportCandidate,
+  type ImportCreatedGroup,
+  type ImportPreview,
+  type ImportRequest,
+  type ImportResult,
+  type ImportSkippedEntry,
   type MoveGroupRequest,
   type MoveResult,
   type PickerEntry,
@@ -23,6 +29,7 @@ import {
   type WorkspaceSummary,
 } from '../contract'
 import { basename, numberOrUndefined, stringOrUndefined } from './util'
+import { t } from './i18n'
 
 /** Error thrown for every non-2xx API response (or transport failure with code network-error). */
 export class ApiError extends Error {
@@ -88,7 +95,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   try {
     response = await fetch(url, init)
   } catch (cause) {
-    throw new ApiError('network-error', '无法连接到宿主服务', 0, cause)
+    throw new ApiError('network-error', t('api.networkError'), 0, cause)
   }
   let text = ''
   try {
@@ -108,7 +115,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     const err = readErrorBody(payload)
     throw new ApiError(
       err?.code ?? 'http-' + String(response.status),
-      err?.message ?? '请求失败（HTTP ' + String(response.status) + '）',
+      err?.message ?? t('api.requestFailed', { status: response.status }),
       response.status,
       err?.details,
     )
@@ -169,7 +176,7 @@ function normalizeGroup(raw: unknown): GroupSpaceView | null {
 function normalizeGroupOrThrow(payload: unknown): GroupSpaceView {
   const raw = unwrap(payload, 'group')
   const group = normalizeGroup(raw)
-  if (group === null) throw new ApiError('invalid-response', '宿主返回了无法识别的工作组空间数据', 0)
+  if (group === null) throw new ApiError('invalid-response', t('api.invalidGroupData'), 0)
   return group
 }
 
@@ -186,6 +193,7 @@ function normalizeSnapshot(raw: unknown): GroupSpacesSnapshot {
     groups,
     defaultGroupSpaceId: stringOrUndefined(raw.defaultGroupSpaceId),
     lastPickerDirectory: stringOrUndefined(raw.lastPickerDirectory),
+    importInitialized: raw.importInitialized === true ? true : undefined,
   }
 }
 
@@ -351,4 +359,113 @@ export async function pickerMkdir(parent: string, name: string): Promise<{ path:
   const payload = await request<unknown>('/picker/mkdir', { method: 'POST', body })
   const raw = isRecord(payload) ? payload : {}
   return { path: typeof raw.path === 'string' ? raw.path : '' }
+}
+
+function normalizeImportCandidate(raw: unknown): ImportCandidate | null {
+  if (!isRecord(raw)) return null
+  const path = typeof raw.path === 'string' ? raw.path : ''
+  if (path === '') return null
+  const workspaces: WorkspaceSummary[] = []
+  if (Array.isArray(raw.workspaces)) {
+    for (const item of raw.workspaces) {
+      const ws = normalizeWorkspace(item)
+      if (ws !== null) workspaces.push(ws)
+    }
+  }
+  return {
+    path,
+    name: typeof raw.name === 'string' && raw.name !== '' ? raw.name : basename(path) || path,
+    workspaces,
+    workspaceCount: numberOrUndefined(raw.workspaceCount) ?? workspaces.length,
+    sessionCount: numberOrUndefined(raw.sessionCount) ?? workspaces.reduce((sum, ws) => sum + ws.sessionIds.length, 0),
+    isDefaultCandidate: raw.isDefaultCandidate === true,
+  }
+}
+
+function normalizeImportSkipped(raw: unknown): ImportSkippedEntry | null {
+  if (!isRecord(raw)) return null
+  const path = typeof raw.path === 'string' ? raw.path : ''
+  if (path === '') return null
+  return {
+    path,
+    reason: typeof raw.reason === 'string' ? raw.reason : t('api.importSkippedDefault'),
+    reasonCode: raw.reasonCode === 'conflict' || raw.reasonCode === 'covered' ? raw.reasonCode : undefined,
+    reasonName: typeof raw.reasonName === 'string' ? raw.reasonName : undefined,
+    workspaceCount: numberOrUndefined(raw.workspaceCount) ?? 0,
+  }
+}
+
+export async function importPreview(path?: string): Promise<ImportPreview> {
+  const query = path !== undefined && path !== '' ? { path } : undefined
+  const payload = await request<unknown>('/import/preview', { query })
+  const raw = unwrap(payload, 'preview')
+  if (!isRecord(raw)) {
+    return { sourcePath: '', exists: false, totalWorkspaces: 0, candidates: [], skipped: [] }
+  }
+  const candidates: ImportCandidate[] = []
+  if (Array.isArray(raw.candidates)) {
+    for (const item of raw.candidates) {
+      const candidate = normalizeImportCandidate(item)
+      if (candidate !== null) candidates.push(candidate)
+    }
+  }
+  const skipped: ImportSkippedEntry[] = []
+  if (Array.isArray(raw.skipped)) {
+    for (const item of raw.skipped) {
+      const entry = normalizeImportSkipped(item)
+      if (entry !== null) skipped.push(entry)
+    }
+  }
+  return {
+    sourcePath: typeof raw.sourcePath === 'string' ? raw.sourcePath : '',
+    exists: raw.exists === true,
+    totalWorkspaces: numberOrUndefined(raw.totalWorkspaces) ?? 0,
+    candidates,
+    skipped,
+  }
+}
+
+export async function importWorkspaces(path?: string): Promise<ImportResult> {
+  const body: ImportRequest = path !== undefined && path !== '' ? { path } : {}
+  const payload = await request<unknown>('/import', { method: 'POST', body })
+  const raw = unwrap(payload, 'result')
+  if (!isRecord(raw)) {
+    return { sourcePath: '', exists: false, totalWorkspaces: 0, importedWorkspaces: 0, created: [], skipped: [] }
+  }
+  const created: ImportCreatedGroup[] = []
+  if (Array.isArray(raw.created)) {
+    for (const item of raw.created) {
+      if (!isRecord(item)) continue
+      const id = typeof item.id === 'string' ? item.id : ''
+      const groupPath = typeof item.path === 'string' ? item.path : ''
+      if (id === '' || groupPath === '') continue
+      created.push({
+        id,
+        name: typeof item.name === 'string' && item.name !== '' ? item.name : basename(groupPath) || groupPath,
+        path: groupPath,
+        workspaceCount: numberOrUndefined(item.workspaceCount) ?? 0,
+        sessionCount: numberOrUndefined(item.sessionCount) ?? 0,
+      })
+    }
+  }
+  const skipped: ImportSkippedEntry[] = []
+  if (Array.isArray(raw.skipped)) {
+    for (const item of raw.skipped) {
+      const entry = normalizeImportSkipped(item)
+      if (entry !== null) skipped.push(entry)
+    }
+  }
+  return {
+    sourcePath: typeof raw.sourcePath === 'string' ? raw.sourcePath : '',
+    exists: raw.exists === true,
+    totalWorkspaces: numberOrUndefined(raw.totalWorkspaces) ?? 0,
+    importedWorkspaces: numberOrUndefined(raw.importedWorkspaces) ?? 0,
+    created,
+    skipped,
+    defaultGroupSpaceId: stringOrUndefined(raw.defaultGroupSpaceId),
+  }
+}
+
+export async function dismissImport(): Promise<void> {
+  await request<unknown>('/import/dismiss', { method: 'POST', body: {} })
 }

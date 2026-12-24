@@ -5,6 +5,7 @@ import { pushToast, refresh, selectMany, useUiState, withPending } from '../stor
 import type { GroupSpaceView, RemoveMode } from '../../contract'
 import { cx, describeBatchFailure, describeError } from '../util'
 import { ModalFrame } from './Modal'
+import { useT } from '../i18n'
 
 export interface RemoveDialogProps {
   ids: string[]
@@ -12,6 +13,7 @@ export interface RemoveDialogProps {
 }
 
 export function RemoveDialog({ ids, onClose }: RemoveDialogProps) {
+  const t = useT()
   const state = useUiState()
   const titleId = useId()
   const radioName = useId()
@@ -45,9 +47,9 @@ export function RemoveDialog({ ids, onClose }: RemoveDialogProps) {
         const deleted = res.value?.deletedSessions ?? 0
         const kept = res.value?.keptUngroupedSessions ?? 0
         if (mode === 'delete-sessions') {
-          pushToast('success', '已移除工作组空间「' + group.name + '」，已归档 ' + String(deleted) + ' 个会话')
+          pushToast('success', t('remove.toastOne', { name: group.name, count: deleted }))
         } else {
-          pushToast('success', '已移除工作组空间「' + group.name + '」，' + String(kept) + ' 个会话保留为未分组')
+          pushToast('success', t('remove.toastKeep', { name: group.name, count: kept }))
         }
         onClose()
         return
@@ -63,13 +65,19 @@ export function RemoveDialog({ ids, onClose }: RemoveDialogProps) {
       if (result.failed.length > 0) {
         pushToast(
           'error',
-          '移除完成 ' + String(result.succeeded.length) + ' 项，失败 ' + String(result.failed.length) + ' 项：' + describeBatchFailure(result.failed[0]),
+          t('remove.toastBatchPartial', {
+            ok: result.succeeded.length,
+            failed: result.failed.length,
+            reason: describeBatchFailure(result.failed[0]),
+          }),
         )
       } else {
         pushToast(
           'success',
-          '已移除 ' + String(result.succeeded.length) + ' 个工作组空间' +
-            (mode === 'delete-sessions' ? '，关联会话已归档' : '，关联会话保留为未分组'),
+          t('remove.toastBatch', {
+            count: result.succeeded.length,
+            sessions: mode === 'delete-sessions' ? t('remove.toastBatchArchived') : t('remove.toastBatchUngrouped'),
+          }),
         )
       }
       onClose()
@@ -83,12 +91,12 @@ export function RemoveDialog({ ids, onClose }: RemoveDialogProps) {
       titleId={titleId}
       title={
         single
-          ? '移除工作组空间「' + targets[0].name + '」？'
+          ? t('remove.singleTitle', { name: targets[0].name })
           : mode === 'delete-sessions'
-            ? '移除 ' + String(targets.length) + ' 个工作组空间并删除会话？'
-            : '移除 ' + String(targets.length) + ' 个工作组空间？'
+            ? t('remove.batchDeleteTitle', { count: targets.length })
+            : t('remove.batchTitle', { count: targets.length })
       }
-      subtitle="移除只解除组空间管理关系，不会删除磁盘上的目录与文件"
+      subtitle={t('remove.subtitle')}
       size="md"
       initialFocusRef={cancelRef}
       onClose={busy ? undefined : onClose}
@@ -96,8 +104,8 @@ export function RemoveDialog({ ids, onClose }: RemoveDialogProps) {
     >
       <p className="wg-confirm__lead">
         {single
-          ? '请选择如何处理该组空间下的关联会话（共 ' + String(totalSessions) + ' 个）：'
-          : '请选择如何处理以下 ' + String(targets.length) + ' 个组空间下的关联会话（共 ' + String(totalSessions) + ' 个）：'}
+          ? t('remove.singleQuestion', { count: totalSessions })
+          : t('remove.batchQuestion', { groups: targets.length, count: totalSessions })}
       </p>
       {!single && (
         <div className="wg-path-list" role="list">
@@ -110,7 +118,7 @@ export function RemoveDialog({ ids, onClose }: RemoveDialogProps) {
         </div>
       )}
       <fieldset className="wg-radio-group" disabled={busy}>
-        <legend className="wg-label">关联会话处理方式</legend>
+        <legend className="wg-label">{t('remove.sessionLegend')}</legend>
         <label className={cx('wg-radio-card', mode === 'delete-sessions' && 'wg-radio-card--selected')}>
           <input
             type="radio"
@@ -121,9 +129,9 @@ export function RemoveDialog({ ids, onClose }: RemoveDialogProps) {
             disabled={busy}
           />
           <span className="wg-radio-card__text">
-            <span className="wg-radio-card__title">删除会话（归档并移出列表）</span>
+            <span className="wg-radio-card__title">{t('remove.deleteSessionsTitle')}</span>
             <span className="wg-radio-card__desc">
-              解除组空间关系并归档这些会话（共 {String(totalSessions)} 个），使其从会话列表移出；磁盘上的目录与文件保留。
+              {t('remove.deleteSessionsDesc', { count: totalSessions })}
             </span>
           </span>
         </label>
@@ -137,9 +145,9 @@ export function RemoveDialog({ ids, onClose }: RemoveDialogProps) {
             disabled={busy}
           />
           <span className="wg-radio-card__text">
-            <span className="wg-radio-card__title">保留到「未分组」</span>
+            <span className="wg-radio-card__title">{t('remove.keepUngroupedTitle')}</span>
             <span className="wg-radio-card__desc">
-              解除组空间关系，会话保留在「未分组」列表中可继续使用；磁盘上的目录与文件保留。
+              {t('remove.keepUngroupedDesc')}
             </span>
           </span>
         </label>
@@ -153,7 +161,7 @@ export function RemoveDialog({ ids, onClose }: RemoveDialogProps) {
         <button ref={cancelRef} type="button" className="wg-btn wg-btn--outline" disabled={busy} onClick={() => {
           if (!busy) onClose()
         }}>
-          取消
+          {t('common.cancel')}
         </button>
         <button
           type="button"
@@ -164,7 +172,7 @@ export function RemoveDialog({ ids, onClose }: RemoveDialogProps) {
           }}
         >
           {busy && <span className="wg-spinner" aria-hidden={true} />}
-          {busy ? '正在移除…' : '确认移除'}
+          {busy ? t('remove.removing') : t('remove.confirm')}
         </button>
       </div>
     </ModalFrame>

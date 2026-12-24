@@ -228,6 +228,42 @@ async function dispatch(
     return
   }
 
+  // GET /api/group-spaces/import/preview
+  if (segments.length === 2 && segments[0] === 'import' && segments[1] === 'preview') {
+    if (method !== 'GET') {
+      sendMethodNotAllowed(res, ['GET'], method)
+      return
+    }
+    const requested = url.searchParams.get('path')
+    const preview = await service.importPreview(requested === null || requested.length === 0 ? undefined : requested)
+    sendJson(res, 200, { preview })
+    return
+  }
+
+  // POST /api/group-spaces/import/dismiss
+  if (segments.length === 2 && segments[0] === 'import' && segments[1] === 'dismiss') {
+    if (method !== 'POST') {
+      sendMethodNotAllowed(res, ['POST'], method)
+      return
+    }
+    await service.dismissImport()
+    sendJson(res, 200, { ok: true })
+    return
+  }
+
+  // POST /api/group-spaces/import
+  if (segments.length === 1 && segments[0] === 'import') {
+    if (method !== 'POST') {
+      sendMethodNotAllowed(res, ['POST'], method)
+      return
+    }
+    const body = await readJsonBody(req, maxBodyBytes)
+    const sourcePath = optionalString(body, 'path')
+    const result = await service.importFromWorkspaceJson(sourcePath)
+    sendJson(res, 200, { result })
+    return
+  }
+
   // picker routes
   if (segments.length === 2 && segments[0] === 'picker') {
     if (segments[1] === 'list') {

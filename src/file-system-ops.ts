@@ -76,6 +76,7 @@ export interface FileSystem {
   mkdirp(p: string): Promise<void>
   mkdir(p: string): Promise<void>
   readdir(p: string): Promise<readonly string[]>
+  readTextFile(p: string): Promise<string>
   listDirectory(p: string, options?: PickerListOptions): Promise<PickerListing>
   copyDirectory(src: string, dst: string): Promise<void>
   verifyDirectoryCopy(src: string, dst: string): Promise<void>
@@ -222,6 +223,10 @@ export class FileSystemOps implements FileSystem {
   async readdir(p: string): Promise<readonly string[]> {
     const entries = await this.primitives.readdir(p)
     return entries.map(entry => entry.name)
+  }
+
+  async readTextFile(p: string): Promise<string> {
+    return new TextDecoder().decode(await this.primitives.readFile(p))
   }
 
   async rename(from: string, to: string): Promise<void> {

@@ -20,6 +20,8 @@ export interface GroupSpaceRecord {
 export interface GroupSpaceGlobal {
   defaultGroupSpaceId?: string
   lastPickerDirectory?: string
+  /** True once the first-run import prompt has been confirmed or skipped. */
+  importInitialized?: boolean
 }
 
 export interface WorkspaceSummary {
@@ -41,6 +43,7 @@ export interface GroupSpacesSnapshot {
   groups: GroupSpaceView[]
   defaultGroupSpaceId?: string
   lastPickerDirectory?: string
+  importInitialized?: boolean
 }
 
 export interface PickerEntry {
@@ -89,6 +92,59 @@ export interface BatchResult {
   op: BatchOp
   succeeded: string[]
   failed: BatchFailure[]
+}
+
+/** One candidate group space derived from a parent directory in workspace.json. */
+export interface ImportCandidate {
+  path: string
+  name: string
+  workspaces: WorkspaceSummary[]
+  workspaceCount: number
+  sessionCount: number
+  isDefaultCandidate: boolean
+}
+
+/** A workspace.json parent directory that cannot be imported. */
+export interface ImportSkippedEntry {
+  path: string
+  /** Legacy Chinese reason kept for API compatibility; clients localize via reasonCode. */
+  reason: string
+  reasonCode?: 'conflict' | 'covered'
+  reasonName?: string
+  workspaceCount: number
+}
+
+/** Preview of an import from a DSH workspace.json file. */
+export interface ImportPreview {
+  sourcePath: string
+  exists: boolean
+  totalWorkspaces: number
+  candidates: ImportCandidate[]
+  skipped: ImportSkippedEntry[]
+}
+
+/** A group space created by an import. */
+export interface ImportCreatedGroup {
+  id: string
+  name: string
+  path: string
+  workspaceCount: number
+  sessionCount: number
+}
+
+/** Outcome of an import run. */
+export interface ImportResult {
+  sourcePath: string
+  exists: boolean
+  totalWorkspaces: number
+  importedWorkspaces: number
+  created: ImportCreatedGroup[]
+  skipped: ImportSkippedEntry[]
+  defaultGroupSpaceId?: string
+}
+
+export interface ImportRequest {
+  path?: string
 }
 
 export interface CreateGroupRequest {
@@ -151,6 +207,7 @@ export const ERROR_CODES = {
   CROSS_DISK_CONFIRM_REQUIRED: 'cross-disk-confirm-required',
   CONFIRM_REQUIRED: 'confirm-required',
   BATCH_LIMIT_EXCEEDED: 'batch-limit-exceeded',
+  IMPORT_SOURCE_INVALID: 'import-source-invalid',
   INTERNAL_ERROR: 'internal-error',
 } as const
 

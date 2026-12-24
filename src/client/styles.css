@@ -1406,3 +1406,63 @@
     width: 100vw;
   }
 }
+
+.wg-import-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 280px;
+  overflow-y: auto;
+  margin-top: 12px;
+}
+
+.wg-import-item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 10px;
+  border: 1px solid var(--dsw-alias-border-l2, rgba(31, 35, 41, 0.1));
+  border-radius: var(--dsw-radius-sm, 6px);
+  background: var(--dsw-alias-bg-layer-2, #ffffff);
+}
+
+.wg-import-item__head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.wg-import-item__name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary, #1f2329);
+  overflow-wrap: anywhere;
+}
+
+.wg-import-item__path {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-secondary, #5c6370);
+  overflow-wrap: anywhere;
+}
+
+.wg-import-skipped {
+  margin-top: 12px;
+  font-size: 12px;
+  color: var(--dsw-alias-label-secondary, #5c6370);
+}
+
+.wg-import-skipped summary {
+  cursor: pointer;
+}
+
+.wg-import-skipped ul {
+  margin: 8px 0 0;
+  padding-left: 18px;
+}
+
+.wg-import-skipped li {
+  margin: 4px 0;
+  overflow-wrap: anywhere;
+}

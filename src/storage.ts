@@ -18,6 +18,7 @@ export const groupSpaceRecordSchema: z.ZodType<GroupSpaceRecord> = z.object({
 export const groupSpaceGlobalSchema: z.ZodType<GroupSpaceGlobal> = z.object({
   defaultGroupSpaceId: z.string().optional(),
   lastPickerDirectory: z.string().optional(),
+  importInitialized: z.boolean().optional(),
 })
 
 type DomainTableValueSchema<T> = Parameters<typeof domainTable<string, T>>[0]

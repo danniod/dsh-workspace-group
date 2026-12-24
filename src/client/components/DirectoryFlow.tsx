@@ -8,6 +8,7 @@
  */
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import * as api from '../api'
+import { useT } from '../i18n'
 import { getState, pushToast, refresh, useUiState, withPending } from '../store'
 import type { GroupSpaceView } from '../../contract'
 import { cx, describeError, isRecoverableFormError, joinPath, validateDirName, validateDisplayName } from '../util'
@@ -90,6 +91,7 @@ interface FlowWorkspaceStepProps {
 }
 
 function FlowWorkspaceStep(props: FlowWorkspaceStepProps) {
+  const t = useT()
   const { groups, group, selectedId, onSelect, busy, picked, onPicked, onError, onSwitchToGroup, onCancel } = props
   const state = useUiState()
   const selectId = useId()
@@ -134,14 +136,14 @@ function FlowWorkspaceStep(props: FlowWorkspaceStepProps) {
     return (
       <div className="wg-empty">
         <FolderGroupIcon width={28} height={28} />
-        <div className="wg-empty__title">还没有可用的工作组空间</div>
-        <div className="wg-empty__desc">创建工作区前，请先新建一个工作组空间。</div>
+        <div className="wg-empty__title">{t('flow.emptyTitle')}</div>
+        <div className="wg-empty__desc">{t('flow.emptyDesc')}</div>
         <div className="wg-modal__inline-actions">
           <button type="button" className="wg-btn wg-btn--outline" onClick={onCancel}>
-            取消
+            {t('common.cancel')}
           </button>
           <button type="button" className="wg-btn wg-btn--primary" onClick={onSwitchToGroup}>
-            新建工作组空间
+            {t('common.newGroup')}
           </button>
         </div>
       </div>
@@ -152,7 +154,7 @@ function FlowWorkspaceStep(props: FlowWorkspaceStepProps) {
     <div className="wg-form-stack">
       <div className="wg-field">
         <label className="wg-label" htmlFor={selectId}>
-          目标工作组空间 <span className="wg-req" aria-hidden={true}>*</span>
+          {t('flow.targetGroup')} <span className="wg-req" aria-hidden={true}>*</span>
         </label>
         <select
           id={selectId}
@@ -164,13 +166,16 @@ function FlowWorkspaceStep(props: FlowWorkspaceStepProps) {
           {groups.map((item) => (
             <option key={item.id} value={item.id}>
               {item.name}
-              {item.isDefault ? '（默认）' : ''} — {item.path}
+              {item.isDefault ? t('common.default') : ''} — {item.path}
             </option>
           ))}
         </select>
         {group !== null && (
           <span className="wg-hint">
-            该组空间已登记 {String(group.workspaceCount)} 个工作区、{String(group.sessionCount)} 个会话
+            {t('flow.groupStats', {
+              workspaces: String(group.workspaceCount),
+              sessions: String(group.sessionCount),
+            })}
           </span>
         )}
       </div>
@@ -194,7 +199,7 @@ function FlowWorkspaceStep(props: FlowWorkspaceStepProps) {
         </>
       ) : (
         <div className="wg-alert wg-alert--warn" role="status">
-          请选择目标工作组空间。
+          {t('flow.selectGroup')}
         </div>
       )}
 
@@ -207,7 +212,7 @@ function FlowWorkspaceStep(props: FlowWorkspaceStepProps) {
             if (!pending) onCancel()
           }}
         >
-          取消
+          {t('common.cancel')}
         </button>
         <button
           type="button"
@@ -218,7 +223,7 @@ function FlowWorkspaceStep(props: FlowWorkspaceStepProps) {
           }}
         >
           {(busy || picked) && <span className="wg-spinner" aria-hidden={true} />}
-          {busy || picked ? '正在打开工作区…' : pending ? '正在创建…' : '创建并打开'}
+          {busy || picked ? t('flow.opening') : pending ? t('workspace.creating') : t('flow.createAndOpen')}
         </button>
       </div>
     </div>
@@ -230,6 +235,7 @@ function FlowWorkspaceStep(props: FlowWorkspaceStepProps) {
 /* ------------------------------------------------------------------ */
 
 export function DirectoryFlowModal(props: DirectoryFlowProps) {
+  const t = useT()
   const { open, busy, onPicked, onCancel, onError } = props
   const state = useUiState()
   const titleId = useId()
@@ -309,7 +315,7 @@ export function DirectoryFlowModal(props: DirectoryFlowProps) {
   const handleSaveRename = async (): Promise<boolean> => {
     if (createdGroup === null) return false
     if (pending || picked) return false
-    const invalid = validateDisplayName(renameValue, '显示名称')
+    const invalid = validateDisplayName(renameValue, t('common.displayName'))
     if (invalid !== null) {
       setRenameError(invalid)
       return false
@@ -327,7 +333,7 @@ export function DirectoryFlowModal(props: DirectoryFlowProps) {
       setCreatedGroup((prev) => (prev === null ? prev : { ...prev, name: saved }))
       setRenameValue(saved)
       setRenameError(null)
-      pushToast('success', '显示名称已更新为「' + saved + '」')
+      pushToast('success', t('flow.renameToast', { name: saved }))
       return true
     } catch (err) {
       setRenameError(describeError(err))
@@ -356,13 +362,13 @@ export function DirectoryFlowModal(props: DirectoryFlowProps) {
 
   const heading =
     createdGroup !== null
-      ? { title: '工作组空间已创建', subtitle: '可修改显示名称，或继续在该组空间创建工作区' }
+      ? { title: t('flow.createdHeading'), subtitle: t('flow.createdSubtitle') }
       : mode === 'workspace'
         ? {
-            title: '在组空间创建工作区',
-            subtitle: '选择目标组空间后输入目录名称与显示名称，创建成功会直接打开该工作区',
+            title: t('flow.workspaceHeading'),
+            subtitle: t('flow.workspaceSubtitle'),
           }
-        : { title: '新建工作组空间', subtitle: '选择一个已存在的目录作为组空间目录；创建后可直接进入创建工作区' }
+        : { title: t('flow.groupHeading'), subtitle: t('flow.groupSubtitle') }
 
   return (
     <ModalFrame
@@ -375,7 +381,7 @@ export function DirectoryFlowModal(props: DirectoryFlowProps) {
     >
       <div className="wg-flow">
         {createdGroup === null && (
-          <div className="wg-tabs" role="tablist" aria-label="创建方式">
+          <div className="wg-tabs" role="tablist" aria-label={t('flow.tabsAria')}>
             <button
               type="button"
               role="tab"
@@ -384,7 +390,7 @@ export function DirectoryFlowModal(props: DirectoryFlowProps) {
               disabled={locked}
               onClick={() => setMode('workspace')}
             >
-              在组空间创建工作区
+              {t('flow.tabWorkspace')}
             </button>
             <button
               type="button"
@@ -394,7 +400,7 @@ export function DirectoryFlowModal(props: DirectoryFlowProps) {
               disabled={locked}
               onClick={() => setMode('group')}
             >
-              新建工作组空间
+              {t('flow.tabGroup')}
             </button>
           </div>
         )}
@@ -402,14 +408,14 @@ export function DirectoryFlowModal(props: DirectoryFlowProps) {
         {createdGroup !== null ? (
           <div className="wg-form-stack">
             <div className="wg-alert wg-alert--success" role="status">
-              已创建工作组空间「{createdGroup.name}」
+              {t('flow.createdAlert', { name: createdGroup.name })}
             </div>
             <div className="wg-field">
-              <span className="wg-label">组空间目录</span>
+              <span className="wg-label">{t('common.groupDirectory')}</span>
               <div className="wg-readonly-path" title={createdGroup.path}>{createdGroup.path}</div>
             </div>
             <div className="wg-field">
-              <label className="wg-label" htmlFor={renameId}>显示名称</label>
+              <label className="wg-label" htmlFor={renameId}>{t('common.displayName')}</label>
               <input
                 id={renameId}
                 className="wg-input"
@@ -429,7 +435,7 @@ export function DirectoryFlowModal(props: DirectoryFlowProps) {
                   }
                 }}
               />
-              <span className="wg-hint">默认使用所选目录名（basename），可在此修改后保存。</span>
+              <span className="wg-hint">{t('flow.renameHint')}</span>
             </div>
             {renameError !== null && (
               <div className="wg-alert wg-alert--error" role="alert">
@@ -445,7 +451,7 @@ export function DirectoryFlowModal(props: DirectoryFlowProps) {
                   void handleSaveRename()
                 }}
               >
-                {pending ? '正在保存…' : '保存名称'}
+                {pending ? t('flow.saving') : t('flow.saveName')}
               </button>
               <button
                 type="button"
@@ -455,7 +461,7 @@ export function DirectoryFlowModal(props: DirectoryFlowProps) {
                   void handleDone()
                 }}
               >
-                完成
+                {t('flow.done')}
               </button>
               <button
                 type="button"
@@ -466,7 +472,7 @@ export function DirectoryFlowModal(props: DirectoryFlowProps) {
                 }}
               >
                 {pending && <span className="wg-spinner" aria-hidden={true} />}
-                在该组空间创建工作区
+                {t('flow.createInGroup')}
               </button>
             </div>
           </div>
@@ -480,16 +486,16 @@ export function DirectoryFlowModal(props: DirectoryFlowProps) {
         ) : snapshot === null && state.loading ? (
           <div className="wg-empty">
             <span className="wg-spinner" aria-hidden={true} />
-            正在加载工作组空间…
+            {t('flow.loading')}
           </div>
         ) : snapshot === null && state.error !== null ? (
           <div className="wg-form-stack">
             <div className="wg-alert wg-alert--error" role="alert">
-              加载工作组空间失败：{state.error}
+              {t('flow.loadError', { error: state.error })}
             </div>
             <div className="wg-modal__inline-actions">
               <button type="button" className="wg-btn wg-btn--outline" onClick={handleCancel}>
-                取消
+                {t('common.cancel')}
               </button>
               <button
                 type="button"
@@ -498,7 +504,7 @@ export function DirectoryFlowModal(props: DirectoryFlowProps) {
                   void refresh()
                 }}
               >
-                重试
+                {t('common.retry')}
               </button>
             </div>
           </div>
@@ -506,7 +512,7 @@ export function DirectoryFlowModal(props: DirectoryFlowProps) {
           <>
             {state.error !== null && (
               <div className="wg-alert wg-alert--error" role="alert">
-                刷新工作组空间失败：{state.error}
+                {t('flow.refreshError', { error: state.error })}
               </div>
             )}
             <FlowWorkspaceStep

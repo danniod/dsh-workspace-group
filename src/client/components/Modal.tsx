@@ -1,6 +1,7 @@
 /** Shared modal chrome: backdrop, dialog role, Escape close, focus trap. */
 import { useEffect, useRef, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from 'react'
 import { cx } from '../util'
+import { useT } from '../i18n'
 import { CloseIcon } from './icons'
 
 export interface ModalFrameProps {
@@ -24,13 +25,14 @@ const modalStack: number[] = []
 let modalSeq = 0
 
 export function ModalFrame(props: ModalFrameProps) {
+  const t = useT()
   const {
     titleId,
     title,
     subtitle,
     size = 'md',
     onClose,
-    closeLabel = '关闭',
+    closeLabel = t('modal.close'),
     showClose = true,
     initialFocusRef,
     children,

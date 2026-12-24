@@ -1,9 +1,11 @@
 /** Fixed toast stack rendered inside the shell overlay slot. */
 import { dismissToast, useUiState } from '../store'
 import { cx } from '../util'
+import { useT } from '../i18n'
 import { CheckIcon, CloseIcon } from './icons'
 
 export function ToastHost() {
+  const t = useT()
   const state = useUiState()
   if (state.toasts.length === 0) return null
   return (
@@ -21,7 +23,7 @@ export function ToastHost() {
           <button
             type="button"
             className="wg-toast__close"
-            aria-label="关闭提示"
+            aria-label={t('toast.close')}
             onClick={() => dismissToast(toast.id)}
           >
             <CloseIcon width={12} height={12} />

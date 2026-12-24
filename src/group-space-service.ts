@@ -4,6 +4,7 @@ import path from 'node:path'
 import {
   ERROR_CODES, type BatchFailure, type BatchOp, type BatchResult, type DeleteResult,
   type GroupSpaceGlobal, type GroupSpaceRecord, type GroupSpaceView, type GroupSpacesSnapshot,
+  type ImportCandidate, type ImportCreatedGroup, type ImportPreview, type ImportResult,
   type MoveResult, type PickerListing, type PluginConfig, type RemoveMode, type RemoveResult,
   type WorkspaceSummary,
 } from './contract.js'
@@ -16,6 +17,7 @@ import {
 } from './path-utils.js'
 import type { GroupSpaceStore } from './storage.js'
 import type { WorkspaceBridge } from './workspace-bridge.js'
+import { parseWorkspaceJson, resolveImportCandidates, type WorkspaceJsonDocument } from './workspace-json-import.js'
 
 /** Subset of the cordis logger used by the service. */
 export interface ServiceLogger {
@@ -145,6 +147,7 @@ export class GroupSpaceService {
     const snapshot: GroupSpacesSnapshot = { groups: this.buildViews() }
     if (global.defaultGroupSpaceId !== undefined) snapshot.defaultGroupSpaceId = global.defaultGroupSpaceId
     if (global.lastPickerDirectory !== undefined) snapshot.lastPickerDirectory = global.lastPickerDirectory
+    if (global.importInitialized !== undefined) snapshot.importInitialized = global.importInitialized
     return snapshot
   }
 
@@ -267,6 +270,146 @@ export class GroupSpaceService {
 
   batch(op: BatchOp, ids: readonly string[], opts: BatchOptions = {}): Promise<BatchResult> {
     return this.enqueue(() => this.batchInternal(op, ids, opts))
+  }
+
+  /** Preview candidate group spaces derived from a DSH workspace.json. */
+  importPreview(inputPath?: string): Promise<ImportPreview> {
+    return this.loadImportData(inputPath).then(async (data) => {
+      if (!data.exists) {
+        return { sourcePath: data.sourcePath, exists: false, totalWorkspaces: 0, candidates: [], skipped: [] }
+      }
+      const derived = await this.deriveImportCandidates(data)
+      return {
+        sourcePath: data.sourcePath,
+        exists: true,
+        totalWorkspaces: data.document.workspaces.length,
+        ...derived,
+      }
+    })
+  }
+
+  /** Import candidate group spaces (read-only on workspace.json; never modifies registrations). */
+  importFromWorkspaceJson(inputPath?: string): Promise<ImportResult> {
+    return this.enqueue(() => this.importInternal(inputPath))
+  }
+
+  /** Mark the first-run import prompt as resolved (confirmed or skipped). */
+  dismissImport(): Promise<void> {
+    return this.enqueue(async () => {
+      const global = this.store.getGlobal()
+      if (global.importInitialized === true) return
+      await this.store.setGlobal({ ...global, importInitialized: true })
+    })
+  }
+
+  // ---------- import ----------
+
+  private resolveImportSourcePath(inputPath?: string): string {
+    const explicit = typeof inputPath === 'string' ? inputPath.trim() : ''
+    if (explicit !== '') {
+      const expanded = expandHome(explicit, this.fs.home())
+      if (!isFullyQualified(expanded)) {
+        throw new GroupSpaceError(ERROR_CODES.INVALID_REQUEST, '导入文件路径必须为绝对路径', { path: inputPath })
+      }
+      return path.resolve(expanded)
+    }
+    const dshHome = typeof process.env.DSH_HOME === 'string' && process.env.DSH_HOME !== ''
+      ? expandHome(process.env.DSH_HOME, this.fs.home())
+      : path.join(this.fs.home(), '.dsh')
+    return path.join(dshHome, 'storages', 'workspace.json')
+  }
+
+  private async loadImportData(inputPath?: string): Promise<{
+    sourcePath: string
+    exists: boolean
+    document: WorkspaceJsonDocument
+  }> {
+    const sourcePath = this.resolveImportSourcePath(inputPath)
+    let text: string
+    try {
+      text = await this.fs.readTextFile(sourcePath)
+    } catch (error) {
+      const code = typeof error === 'object' && error !== null && 'code' in error
+        ? (error as { code?: unknown }).code
+        : undefined
+      if (code === 'ENOENT' || code === 'ENOTDIR') {
+        return { sourcePath, exists: false, document: { workspaces: [] } }
+      }
+      throw new GroupSpaceError(ERROR_CODES.IMPORT_SOURCE_INVALID, '无法读取 workspace.json: ' + sourcePath, {
+        path: sourcePath,
+        cause: errorMessage(error),
+      })
+    }
+    return { sourcePath, exists: true, document: parseWorkspaceJson(text) }
+  }
+
+  private async deriveImportCandidates(data: {
+    sourcePath: string
+    exists: boolean
+    document: WorkspaceJsonDocument
+  }): Promise<{ candidates: ImportCandidate[]; skipped: ImportResult['skipped'] }> {
+    return await resolveImportCandidates({
+      workspaces: data.document.workspaces,
+      defaultWorkspaceId: data.document.defaultWorkspaceId,
+      existingGroups: this.store.listRecords(),
+      resolveDirectory: (parent) => this.fs.realpath(parent),
+    })
+  }
+
+  private async importInternal(inputPath?: string): Promise<ImportResult> {
+    const data = await this.loadImportData(inputPath)
+    if (!data.exists) {
+      return {
+        sourcePath: data.sourcePath,
+        exists: false,
+        totalWorkspaces: 0,
+        importedWorkspaces: 0,
+        created: [],
+        skipped: [],
+      }
+    }
+    const { candidates, skipped } = await this.deriveImportCandidates(data)
+    const timestamp = this.now()
+    const created: ImportCreatedGroup[] = []
+    for (const candidate of candidates) {
+      const record: GroupSpaceRecord = {
+        id: this.generateId(),
+        name: candidate.name,
+        path: candidate.path,
+        archived: false,
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      }
+      await this.store.putRecord(record)
+      created.push({
+        id: record.id,
+        name: record.name,
+        path: record.path,
+        workspaceCount: candidate.workspaceCount,
+        sessionCount: candidate.sessionCount,
+      })
+    }
+    const global = this.store.getGlobal()
+    const currentDefault = global.defaultGroupSpaceId
+    const validDefault = currentDefault !== undefined && this.store.getRecord(currentDefault) !== undefined
+    const defaultCandidate = candidates.find(candidate => candidate.isDefaultCandidate)
+    const defaultId = validDefault
+      ? currentDefault
+      : (created.find(group => defaultCandidate !== undefined && group.path === defaultCandidate.path)?.id ?? created[0]?.id)
+    await this.store.setGlobal({
+      ...global,
+      ...(defaultId !== undefined ? { defaultGroupSpaceId: defaultId } : {}),
+      importInitialized: true,
+    })
+    return {
+      sourcePath: data.sourcePath,
+      exists: true,
+      totalWorkspaces: data.document.workspaces.length,
+      importedWorkspaces: created.reduce((sum, group) => sum + group.workspaceCount, 0),
+      created,
+      skipped,
+      ...(defaultId !== undefined ? { defaultGroupSpaceId: defaultId } : {}),
+    }
   }
 
   // ---------- create ----------

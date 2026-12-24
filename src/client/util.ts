@@ -1,4 +1,5 @@
 /** Browser-side helpers: path math, validation, error text, formatting. */
+import { en, t, type MessageKey } from './i18n'
 
 /** Join truthy class names. */
 export function cx(...parts: Array<string | false | null | undefined>): string {
@@ -35,44 +36,30 @@ export function joinPath(parent: string, child: string): string {
 /** Validate a single new directory segment (mirrors Host FR-03 rules). */
 export function validateDirName(raw: string): string | null {
   const name = raw.trim()
-  if (name === '') return '请输入目录名称'
-  if (name === '.' || name === '..') return '目录名称不能是 . 或 ..'
-  if (/[\\/]/.test(name)) return '目录名称不能包含路径分隔符 / 或 \\'
-  if (/[\u0000-\u001f\u007f]/.test(name)) return '目录名称不能包含控制字符'
-  if (/[<>:"|?*]/.test(name)) return '目录名称不能包含 < > : " | ? * 等字符'
-  if (name.length > 120) return '目录名称不能超过 120 个字符'
+  if (name === '') return t('validate.dirNameRequired')
+  if (name === '.' || name === '..') return t('validate.dirNameDots')
+  if (/[\\/]/.test(name)) return t('validate.dirNameSeparator')
+  if (/[\u0000-\u001f\u007f]/.test(name)) return t('validate.dirNameControl')
+  if (/[<>:"|?*]/.test(name)) return t('validate.dirNameForbidden')
+  if (name.length > 120) return t('validate.dirNameTooLong')
   return null
 }
 
 /** Validate a display name (rename / create group / workspace title). */
 export function validateDisplayName(raw: string, label: string): string | null {
   const name = raw.trim()
-  if (name === '') return '请输入' + label
-  if (/[\u0000-\u001f\u007f]/.test(name)) return label + '不能包含控制字符'
-  if (name.length > 120) return label + '不能超过 120 个字符'
+  if (name === '') return t('validate.nameRequired', { label })
+  if (/[\u0000-\u001f\u007f]/.test(name)) return t('validate.nameControl', { label })
+  if (name.length > 120) return t('validate.nameTooLong', { label })
   return null
 }
 
-/** Human-readable Chinese message mapped from error.code. */
-const ERROR_MESSAGES: Record<string, string> = {
-  'invalid-request': '请求参数不合法，请检查输入后重试',
-  'group-not-found': '工作组空间不存在，可能已被移除，请刷新后重试',
-  'group-path-invalid': '目录路径无效：请选择一个已存在的绝对路径目录',
-  'group-path-conflict': '该目录已被其他工作组空间占用，或与现有组空间存在包含关系',
-  'workspace-name-invalid': '目录名称不合法：不能为空，不能包含 / 或 \\，也不能是 . 或 ..',
-  'workspace-path-invalid': '工作区路径无效，请检查目录名称',
-  'workspace-path-exists': '目标目录已存在，无法直接创建',
-  'workspace-path-conflict': '目标目录与现有工作区冲突，请更换目录名称',
-  'move-target-in-source': '不能将目录移动到自身或其子目录中',
-  'move-cross-disk-required-confirm': '跨磁盘移动需要二次确认',
-  'cross-disk-confirm-required': '跨磁盘移动需要二次确认',
-  'confirm-required': '该操作需要二次确认',
-  'delete-required-confirm': '删除操作需要二次确认',
-  'batch-limit-exceeded': '单次批处理数量超出上限，请减少勾选项后分批操作',
-  'picker-not-available': '当前环境不支持目录浏览',
-  'internal-error': '宿主内部错误，请稍后重试',
-  'network-error': '无法连接到宿主服务，请检查服务状态后重试',
-  'invalid-response': '宿主返回了无法识别的响应，请刷新后重试',
+/** Localized message mapped from error.code, with a safe fallback for unknown codes. */
+function describeCode(code: string, message?: string): string {
+  const key = ('error.' + code) as MessageKey
+  if (key in en) return t(key)
+  if (message !== undefined && message.trim() !== '') return message
+  return t('error.failed', { code })
 }
 
 function apiErrorCode(error: unknown): string | null {
@@ -83,21 +70,13 @@ function apiErrorCode(error: unknown): string | null {
 
 export function describeError(error: unknown): string {
   const code = apiErrorCode(error)
-  if (code !== null) {
-    const mapped = ERROR_MESSAGES[code]
-    if (mapped !== undefined) return mapped
-    if (error instanceof Error && error.message.trim() !== '') return error.message
-    return '操作失败（' + code + '）'
-  }
+  if (code !== null) return describeCode(code, error instanceof Error ? error.message : undefined)
   if (error instanceof Error && error.message.trim() !== '') return error.message
-  return '操作失败，请稍后重试'
+  return t('error.failedRetry')
 }
 
 export function describeBatchFailure(failure: { code: string; message: string }): string {
-  const mapped = ERROR_MESSAGES[failure.code]
-  if (mapped !== undefined) return mapped
-  if (failure.message.trim() !== '') return failure.message
-  return failure.code
+  return describeCode(failure.code, failure.message)
 }
 
 export function formatBytes(bytes: number): string {
