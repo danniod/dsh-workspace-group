@@ -5,6 +5,7 @@ import { FooterButton } from './components/FooterButton'
 import { OverlayHost } from './components/OverlayHost'
 import { installLocale, type LocaleFace } from './i18n'
 import { patchWorkspaceBrowser } from './workspace-browser-patch'
+import { patchWorkspacePicker } from './workspace-picker-patch'
 
 export const name = 'dsh-workspace-group-client'
 export const inject = ['slots', 'locale']
@@ -21,6 +22,8 @@ interface SlotsService {
   inject(key: string, callback: () => (() => void) | void): (() => void) | void
   entriesOfSlot?: (key: string) => readonly { component: unknown }[]
   subscribe?: (key: string, listener: () => void) => () => void
+  factory?: (name: string) => { component: unknown } | undefined
+  subscribeFactory?: (name: string, listener: () => void) => () => void
 }
 
 interface ClientContext {
@@ -88,18 +91,24 @@ function registerSlots(ctx: ClientContext): () => void {
 export function apply(ctx: ClientContext): void {
   const removeStyle = injectStyles()
   const disposeLocale = installLocale(ctx.locale)
-  let disposeSlots: () => void
+  let disposeSlots: () => void = () => {}
   let disposeBrowserPatch: () => void = () => {}
+  let disposePickerPatch: () => void = () => {}
   try {
     disposeSlots = registerSlots(ctx)
     disposeBrowserPatch = patchWorkspaceBrowser(ctx.slots)
+    disposePickerPatch = patchWorkspacePicker(ctx.slots)
   } catch (error) {
+    disposePickerPatch()
+    disposeBrowserPatch()
+    try { disposeSlots() } catch { /* ignore partial registration */ }
     removeStyle()
     if (typeof disposeLocale === 'function') disposeLocale()
     throw error
   }
   if (typeof ctx.effect === 'function') {
     ctx.effect(() => () => {
+      disposePickerPatch()
       disposeBrowserPatch()
       disposeSlots()
       if (typeof disposeLocale === 'function') disposeLocale()

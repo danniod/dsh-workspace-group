@@ -13,7 +13,8 @@
 import type { ReactElement, ReactNode, RefObject } from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  Button, IconFolderCloseRegular, IconPlusOutlineRegular, Menu, Modal, type MenuEntry,
+  Button, IconChevronDownOutlineRegular, IconChevronRightOutlineRegular,
+  IconFolderCloseRegular, IconPlusOutlineRegular, Menu, Modal, type MenuEntry,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type {
   WorkspaceId, WorkspaceSnapshot, WorkspaceView,
@@ -24,9 +25,16 @@ import { TextSearchIndex } from '@deepseek-ai/dsh-util-text-search'
 import type { DirectoryFlowOwnerProps, WorkspacePickerFactoryProps, WorkspacePickerProps } from './contract/slots.ts'
 import { distinguishingPathSuffixes } from './path-suffix.ts'
 import css from './WorkspacePicker.module.css'
+import { useT } from '../../i18n'
+import { refresh as refreshGroupSpaces, useGroupSpacesSnapshot } from '../../store'
+import {
+  loadPickerCollapsed, pickerGroupHeaderId, pickerGroupHeaderKey,
+  planPickerGroupSections, planPickerMenuRows, savePickerCollapsed,
+} from '../../picker-group-sections'
 
 const ADD_WORKSPACE = '::add-workspace'
 const VISIBLE_WORKSPACE_ROWS = 6
+const GROUPED_VISIBLE_ROWS = 12
 
 /** Core flow props: the owner supplies popover control and pick semantics. */
 export interface WorkspacePickFlowProps {
@@ -82,6 +90,17 @@ export function WorkspacePickFlow({
   const absentAnchor = useRef<HTMLElement>(null)
   const workspaceSnapshot = useWorkspaces(state => state)
   const workspaces = workspaceSnapshot.items
+  const groupSnapshot = useGroupSpacesSnapshot()
+  const pluginT = useT()
+  const [collapsed, setCollapsed] = useState(() => loadPickerCollapsed())
+  // Keep group membership fresh when the picker opens or the workspace list changes.
+  const workspaceSignature = workspaces.map(workspace => workspace.workspaceId + ':' + workspace.path).join('|')
+  useEffect(() => {
+    if (workspaceSnapshot.phase === 'ready') void refreshGroupSpaces()
+  }, [workspaceSnapshot.phase, workspaceSignature])
+  useEffect(() => {
+    if (open) void refreshGroupSpaces()
+  }, [open])
   const showSearch = !addOnly && workspaces.length > 1
   const [query, setQuery] = useState('')
   if ((!open || !showSearch) && query !== '') setQuery('')
@@ -132,23 +151,51 @@ export function WorkspacePickFlow({
     ? new TextSearchIndex(listed, ({ title, path }) => ({ fuzzy: [title], substring: [path] }))
     : undefined, [open, showSearch, listed])
   const matching = searchIndex?.search(query) ?? listed
+  const sections = useMemo(() => pinAdd ? planPickerGroupSections(matching, groupSnapshot) : null,
+    [pinAdd, matching, groupSnapshot])
+  const menuPlan = useMemo(() => planPickerMenuRows(matching, sections, collapsed, query),
+    [matching, sections, collapsed, query])
+  const grouped = sections !== null && query.trim() === ''
   const items: MenuEntry[] = pinAdd
-    ? matching.map(({ id, title, path, suffix }) => ({
-      id,
-      // The title gives way first, so the suffix that tells the rows apart
-      // stays visible; the native tooltip carries the full path.
-      label: suffix === undefined
-        ? title
-        : (
-          <span className={css.disambiguated} title={path}>
-            <span className={css.title}>{title}</span>
-            {' '}
-            <span className={css.pathSuffix}>{suffix}</span>
-          </span>
-        ),
-      icon: <IconFolderCloseRegular size={16} />,
-      disabled: flowBusy,
-    }))
+    ? menuPlan.map(plan => {
+      if (plan.kind === 'header') {
+        const label = plan.label === '' ? pluginT('common.ungrouped') : plan.label
+        return {
+          id: pickerGroupHeaderId(plan.sectionKey),
+          label: (
+            <span className={css.groupHeader} title={label}>
+              {label}
+              <span className={css.groupCount}>{plan.count}</span>
+            </span>
+          ),
+          icon: plan.expanded
+            ? <IconChevronDownOutlineRegular size={14} />
+            : <IconChevronRightOutlineRegular size={14} />,
+          disabled: flowBusy,
+        }
+      }
+      const { id, title, path, suffix } = plan.row
+      return {
+        id,
+        // The title gives way first, so the suffix that tells the rows apart
+        // stays visible; the native tooltip carries the full path.
+        label: <span className={grouped ? css.groupedLabel : undefined}>
+          {suffix === undefined
+            ? title
+            : (
+              <span className={css.disambiguated} title={path}>
+                <span className={css.title}>{title}</span>
+                {' '}
+                <span className={css.pathSuffix}>{suffix}</span>
+              </span>
+            )}
+        </span>,
+        icon: grouped
+          ? <span className={css.groupIndent}><IconFolderCloseRegular size={14} /></span>
+          : <IconFolderCloseRegular size={16} />,
+        disabled: flowBusy,
+      }
+    })
     : addEntries
   // Nothing listed and nothing to add with (a composition that mounts this
   // package without any directory-picker): an empty popover would claim a
@@ -215,6 +262,19 @@ export function WorkspacePickFlow({
       openDirectoryFlow()
       return
     }
+    const sectionKey = pickerGroupHeaderKey(id)
+    if (sectionKey !== undefined) {
+      // Toggle folding in place: the menu stays open so the user can browse
+      // several groups without reopening the picker.
+      setCollapsed(current => {
+        const next = new Set(current)
+        if (next.has(sectionKey)) next.delete(sectionKey)
+        else next.add(sectionKey)
+        savePickerCollapsed(next)
+        return next
+      })
+      return
+    }
     onPick(id as WorkspaceId)
   }, [onPick, openDirectoryFlow])
 
@@ -232,7 +292,7 @@ export function WorkspacePickFlow({
           emptyMessage: t('picker.noResults'),
           skipAutoFocusOnTouch: true,
         } : undefined}
-        maxVisibleRows={pinAdd ? VISIBLE_WORKSPACE_ROWS : undefined}
+        maxVisibleRows={pinAdd ? (grouped ? GROUPED_VISIBLE_ROWS : VISIBLE_WORKSPACE_ROWS) : undefined}
         selectedId={selectedId}
         onSelect={handleSelect}
         onClose={onClose}

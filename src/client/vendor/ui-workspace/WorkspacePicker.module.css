@@ -39,3 +39,27 @@
   flex: none;
   max-width: 75%;
 }
+
+/* Collapsible workgroup header inside the picker menu. */
+.groupHeader {
+  display: inline;
+}
+
+.groupCount {
+  margin-left: 6px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11px;
+}
+
+/* Indent both icon and label under their workgroup header. */
+.groupIndent {
+  display: inline-flex;
+  width: 14px;
+  height: 14px;
+  transform: translateX(12px);
+}
+
+.groupedLabel {
+  display: block;
+  padding-left: 12px;
+}
