@@ -3,7 +3,7 @@
  * the fork components are injected by workspace-browser-patch.ts and
  * workspace-picker-patch.ts).
  *
- * DSH 0.3.x hardcodes the workspace browser's grouping modes and the hero
+ * DSH 0.4.0-rc.1 hardcodes the workspace browser's grouping modes and the hero
  * picker's flat workspace list, and exposes no slot to replace their
  * components. We vendor the built-in packages (MIT) with workgroup-space
  * support added, and swap the component of the registered occupants in

@@ -1,7 +1,7 @@
 /**
  * Runtime hand-off for the sidebar "Group by" extension.
  *
- * DSH 0.3.x hardcodes the workspace browser's grouping modes and exposes no
+ * DSH 0.4.0-rc.1 hardcodes the workspace browser's grouping modes and exposes no
  * slot for the View options menu, so we swap the registered
  * `sidebar.workspaces` component for a vendored fork (see
  * workspace-browser-patch-core.ts for the slot mechanics).

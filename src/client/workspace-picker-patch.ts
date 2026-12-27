@@ -1,7 +1,7 @@
 /**
  * Runtime hand-off for the conversation workspace picker's collapsible workgroup sections.
  *
- * DSH 0.3.x registers `WorkspacePicker` in `conversation.hero.workspace` and
+ * DSH 0.4.0-rc.1 registers `WorkspacePicker` in `conversation.hero.workspace` and
  * `WorkspacePickerFactory` as the `workspace.picker` Factory. Neither slot
  * exposes a grouping extension, so we swap their components for vendored
  * forks that share the same workgroup-space folding core.

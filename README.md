@@ -3,13 +3,13 @@
 [![CI](https://github.com/danniod/dsh-workspace-group/actions/workflows/ci.yml/badge.svg)](https://github.com/danniod/dsh-workspace-group/actions/workflows/ci.yml)
 [![npm](https://img.shields.io/npm/v/dsh-workspace-group.svg)](https://www.npmjs.com/package/dsh-workspace-group)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
-[![DSH 0.3.0-rc.5 verified](https://img.shields.io/badge/DSH-0.3.0--rc.5_verified-blue.svg)](./docs/P0-%E5%AE%9E%E6%B5%8B%E7%BB%93%E8%AE%BA.md)
+[![DSH 0.4.0-rc.1](https://img.shields.io/badge/DSH-0.4.0--rc.1-blue.svg)](./docs/README.md)
 
 English | [中文](README.zh.md)
 
 A workgroup space plugin for DeepSeek Harness (DSH). It groups scattered workspaces under user-chosen workgroup space directories: create workspaces inside a group directory with directory name and display name kept in sync, manage groups in a sidebar panel, and take over the built-in Add workspace flow.
 
-Version `0.2.2`: Host service, HTTP API, browser UI and unit tests implemented for DSH `0.3.0-rc.4` / `0.3.0-rc.5` (Web profile). Design and API docs live in [`docs/`](./docs/README.md).
+Version `1.0.0`: Host service, HTTP API, browser UI and unit tests implemented for DSH `0.4.0-rc.1` (Web profile). Design and API docs live in [`docs/`](./docs/README.md).
 
 ### Features
 
@@ -80,7 +80,7 @@ Layout: `src/*.ts` (Host), `src/client/**` (browser bundle), `tests/host/**`, `s
 
 ### Known limitations
 
-- DSH 0.3.0-rc.4 has no public session-deletion API; "delete sessions" detaches them from the workspace and archives them (restorable from archived view) without deleting session logs.
+- "Delete sessions" keeps the archive semantics of earlier versions: it detaches sessions from the workspace and archives them (restorable from archived view) without deleting session logs.
 - After moving a group directory, sessions under the old path fall into Ungrouped because `SessionHeader.cwd` is immutable; the parent directory of the target path must already exist.
 - Cross-disk moves verify copied content and preserve regular-file mode bits; a missing target parent returns 400 consistently.
 - The sidebar grouping modes replace the registered `sidebar.workspaces` component at runtime (vendored fork of `@deepseek-ai/dsh-client-ui-workspace`); DSH upgrades may require syncing the vendored sources.

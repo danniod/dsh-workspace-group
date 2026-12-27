@@ -1,4 +1,4 @@
-// @ts-nocheck -- vendored fork of @deepseek-ai/dsh-client-ui-workspace 0.3.0-rc.4 (MIT); see LICENSE
+// @ts-nocheck -- vendored fork of @deepseek-ai/dsh-client-ui-workspace 0.4.0-rc.1 (MIT); see LICENSE
 /** Path suffixes that tell same-titled Workspaces apart. */
 
 /**

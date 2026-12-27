@@ -1,7 +1,7 @@
 # Third-party notices
 
 `dsh-workspace-group` bundles a modified fork of
-`@deepseek-ai/dsh-client-ui-workspace` 0.3.0-rc.4 (vendored under
+`@deepseek-ai/dsh-client-ui-workspace` 0.4.0-rc.1 (vendored under
 `src/client/vendor/ui-workspace/`) to add workgroup-space grouping modes to the
 sidebar workspace browser. The original work is distributed under the MIT
 License:

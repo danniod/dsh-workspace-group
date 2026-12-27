@@ -3,13 +3,13 @@
 [![CI](https://github.com/danniod/dsh-workspace-group/actions/workflows/ci.yml/badge.svg)](https://github.com/danniod/dsh-workspace-group/actions/workflows/ci.yml)
 [![npm](https://img.shields.io/npm/v/dsh-workspace-group.svg)](https://www.npmjs.com/package/dsh-workspace-group)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
-[![DSH 0.3.0-rc.5 verified](https://img.shields.io/badge/DSH-0.3.0--rc.5_verified-blue.svg)](./docs/P0-%E5%AE%9E%E6%B5%8B%E7%BB%93%E8%AE%BA.md)
+[![DSH 0.4.0-rc.1](https://img.shields.io/badge/DSH-0.4.0--rc.1-blue.svg)](./docs/README.md)
 
 [English](README.md) | 中文
 
 DeepSeek Harness（DSH）工作组空间插件。把散落的工作区按「工作组空间」目录统一收拢：在组空间目录下创建工作区（目录名称与显示名称同步），提供管理工作组空间的侧栏面板，并接管内置「添加工作区」流程。
 
-当前版本 `0.2.2`：Host 服务、HTTP API、浏览器 UI 与单元测试已实现，支持 DSH `0.3.0-rc.4` / `0.3.0-rc.5`（Web profile）。设计与接口文档见 [`docs/`](./docs/README.md)。
+当前版本 `1.0.0`：Host 服务、HTTP API、浏览器 UI 与单元测试已实现，支持 DSH `0.4.0-rc.1`（Web profile）。设计与接口文档见 [`docs/`](./docs/README.md)。
 
 ### 功能
 
@@ -82,7 +82,7 @@ npm run build       # lib/index.js + lib/client.js
 
 ### 已知限制
 
-- DSH 0.3.0-rc.4 无物理删除会话 API；「删除会话」实现为解除工作区归属并归档会话（可从归档视图恢复），不会删除会话日志文件。
+- 「删除会话」沿用旧版归档语义：解除工作区归属并归档会话（可从归档视图恢复），不会删除会话日志文件。
 - 组空间目录移动后，旧路径下的会话因 `SessionHeader.cwd` 不可变会落入「未分组」；移动目标路径的父目录必须已存在。
 - 跨盘移动复制会校验文件内容并保留普通文件权限位；目标父目录不存在时统一返回 400。
 - 侧栏分组模式通过运行时替换内置 `sidebar.workspaces` 组件（vendored fork of `@deepseek-ai/dsh-client-ui-workspace`）实现，DSH 升级后若内置实现变动需同步更新 vendored 源码。

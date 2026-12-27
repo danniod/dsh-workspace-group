@@ -16,15 +16,6 @@ export interface WorkspaceBridge {
   archiveSession(sessionId: string): Promise<void>
 }
 
-function toSummary(workspace: Workspace): WorkspaceSummary {
-  return {
-    workspaceId: String(workspace.id),
-    path: workspace.path,
-    title: workspace.title,
-    sessionIds: workspace.sessionIds.map(id => String(id)),
-  }
-}
-
 /** WorkspaceBridge backed by the DSH workspace registry. */
 export class RegistryWorkspaceBridge implements WorkspaceBridge {
   private readonly registry: WorkspaceRegistry
@@ -33,13 +24,22 @@ export class RegistryWorkspaceBridge implements WorkspaceBridge {
     this.registry = registry
   }
 
+  private toSummary(workspace: Workspace): WorkspaceSummary {
+    return {
+      workspaceId: String(workspace.id),
+      path: this.registry.environments.mainDirectory(workspace.defaultEnvironmentId),
+      title: workspace.title,
+      sessionIds: workspace.sessionIds.map(id => String(id)),
+    }
+  }
+
   list(): WorkspaceSummary[] {
-    return this.registry.list().map(toSummary)
+    return this.registry.list().map(workspace => this.toSummary(workspace))
   }
 
   async createWorkspace(path: string, title?: string): Promise<WorkspaceSummary> {
     const workspace = await this.registry.create(path, title)
-    return toSummary(workspace)
+    return this.toSummary(workspace)
   }
 
   async setTitle(workspaceId: string, title: string): Promise<void> {
@@ -58,7 +58,7 @@ export class RegistryWorkspaceBridge implements WorkspaceBridge {
 
   async resolveByPath(path: string): Promise<WorkspaceSummary | undefined> {
     const workspace = await this.registry.resolveByPath(path)
-    return workspace === undefined ? undefined : toSummary(workspace)
+    return workspace === undefined ? undefined : this.toSummary(workspace)
   }
 
   async archiveSession(sessionId: string): Promise<void> {

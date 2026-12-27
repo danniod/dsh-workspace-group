@@ -1,4 +1,4 @@
-// @ts-nocheck -- vendored fork of @deepseek-ai/dsh-client-ui-workspace 0.3.0-rc.4 (MIT); see LICENSE
+// @ts-nocheck -- vendored fork of @deepseek-ai/dsh-client-ui-workspace 0.4.0-rc.1 (MIT); see LICENSE
 /**
  * The workspace browser's viewing store: the session-list grouping mode,
  * persisted across reloads. Module level exports the factory only (a
