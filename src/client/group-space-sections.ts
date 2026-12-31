@@ -1,4 +1,4 @@
-/** Pure projection used by the sidebar's "By workgroup space" and "Workgroup space tree" views. */
+/** Pure projection used by the sidebar's "By workgroup" and "Workgroup tree" views. */
 import type { GroupSpaceView } from '../contract'
 
 /** Minimal workspace projection needed for group-space membership and nesting. */

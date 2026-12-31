@@ -134,8 +134,16 @@ function groupSpaceModeLabel(id: 'group-space' | 'group-space-tree', t: Workspac
   // Match the built-in Simplified Chinese label exactly so Japanese (whose
   // label also contains kanji) falls back to English instead of Chinese.
   const zh = t('groupBy.label') === '分组方式'
-  if (id === 'group-space') return zh ? '按工作组空间' : 'By workgroup space'
-  return zh ? '按工作组空间树' : 'Workgroup space tree'
+  if (id === 'group-space') return zh ? '按工作组' : 'By workgroup'
+  return zh ? '按工作组树' : 'Workgroup tree'
+}
+
+/** Sidebar section header label: workgroup modes show 工作组 / Workgroups instead of 工作区 / Workspaces. */
+function workspaceSectionLabel(groupBy: SessionGroupBy, t: WorkspaceBrowserProps['t']): string {
+  if (groupBy === 'group-space' || groupBy === 'group-space-tree') {
+    return t('groupBy.label') === '分组方式' ? '工作组' : 'Workgroups'
+  }
+  return groupBy === 'flat' ? t('section.sessions') : t('section.workspaces')
 }
 
 /** Grouping, ordering, and archived-filter menu; own open state so it resets with the wide chrome. */
@@ -1447,7 +1455,7 @@ export function WorkspaceBrowser({
       <div className={clsx(css.sectionHeader, wide && searchSpacingMotionEnabled && css.searchSpacingMotion)} data-sidebar-workspace-header="">
         {wide && (
           <span className={clsx(css.sectionLabel, css.wide, searchExpanded && css.sectionLabelHidden)}>
-            {groupBy === 'flat' ? t('section.sessions') : t('section.workspaces')}
+            {workspaceSectionLabel(groupBy, t)}
           </span>
         )}
         {wide && (
