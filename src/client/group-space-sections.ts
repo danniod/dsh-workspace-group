@@ -29,6 +29,13 @@ export function groupSpaceSectionKey(groupSpaceId: string): string {
   return GROUP_SPACE_SECTION_PREFIX + groupSpaceId
 }
 
+/** Group space id carried by a section key; undefined for the ungrouped or derived bucket. */
+export function groupSpaceIdFromSectionKey(key: string): string | undefined {
+  return key === UNGROUPED_SECTION_KEY || !key.startsWith(GROUP_SPACE_SECTION_PREFIX)
+    ? undefined
+    : key.slice(GROUP_SPACE_SECTION_PREFIX.length)
+}
+
 /**
  * Normalize separators without treating POSIX backslashes as separators.
  * Windows paths are lowercased because their filesystems compare case-insensitively
@@ -92,7 +99,7 @@ export function resolveGroupSpaceId(
  * @param workspaces - browser-ordered workspaces.
  * @param groups - group-space snapshot groups in host order.
  * @param mode - `flat` keeps workspaces flat per section; `tree` nests workspaces inside their section.
- * @returns visible sections in host group order with the ungrouped bucket last.
+ * @returns one section per group space in host order with a non-empty ungrouped bucket last.
  */
 export function planGroupSpaceSections(
   workspaces: readonly GroupWorkspaceRef[],
@@ -114,7 +121,9 @@ export function planGroupSpaceSections(
     if (plan !== undefined) plan.workspaceIds.push(workspace.workspaceId)
     else ungrouped.push(workspace)
   }
-  const visible = plans.filter(plan => plan.workspaceIds.length > 0)
+  // Created group spaces stay in the sidebar even when they have no workspaces
+  // yet; only the derived ungrouped bucket is omitted when empty.
+  const visible = plans
   if (ungrouped.length > 0) {
     visible.push({
       key: UNGROUPED_SECTION_KEY,
@@ -186,8 +195,14 @@ export function assignRootGroupsToSections<T extends { key: string }>(
   }
   const ordered: Array<GroupSpaceSectionBucket<T>> = []
   for (const key of order) {
-    const bucket = buckets.get(key)
-    if (bucket === undefined) continue
+    let bucket = buckets.get(key)
+    if (bucket === undefined) {
+      // The derived ungrouped bucket is only shown when something belongs to it.
+      if (key === UNGROUPED_SECTION_KEY) continue
+      // Empty group-space sections still render their header.
+      bucket = { key, label: labels.get(key) ?? '', groups: [] }
+      buckets.set(key, bucket)
+    }
     ordered.push(bucket)
     buckets.delete(key)
   }

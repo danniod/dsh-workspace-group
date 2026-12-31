@@ -727,9 +727,14 @@
 /* dsh-workspace-group: workgroup-space sections in the workspace browser */
 .groupSpaceSection{position:relative;margin-top:4px}
 .groupSpaceSection:first-child{margin-top:0}
-.groupSpaceHeader{box-sizing:border-box;width:100%;height:32px;display:flex;align-items:center;gap:var(--dsh-sidebar-label-gap);padding:0 8px;padding-inline-start:calc(var(--dsh-sidebar-row-padding) - var(--dsh-sidebar-paint-inset));border:none;border-inline:var(--dsh-sidebar-paint-inset) solid transparent;border-radius:var(--dsw-radius-md);background:transparent;background-clip:padding-box;color:var(--dsw-alias-label-primary);cursor:pointer;text-align:left;font-size:14px;line-height:20px}
-@media (hover:hover){.groupSpaceHeader:hover{background-color:var(--dsw-alias-interactive-bg-hover)}}
+.groupSpaceRow{display:flex;align-items:center;min-width:0;border-radius:var(--dsw-radius-md);background-clip:padding-box}
+@media (hover:hover){.groupSpaceRow:hover{background-color:var(--dsw-alias-interactive-bg-hover)}}
+.groupSpaceHeader{flex:1;min-width:0;box-sizing:border-box;height:32px;display:flex;align-items:center;gap:var(--dsh-sidebar-label-gap);padding:0 8px;padding-inline-start:calc(var(--dsh-sidebar-row-padding) - var(--dsh-sidebar-paint-inset));border:none;border-inline:var(--dsh-sidebar-paint-inset) solid transparent;border-radius:var(--dsw-radius-md);background:transparent;color:var(--dsw-alias-label-primary);cursor:pointer;text-align:left;font-size:14px;line-height:20px}
 .groupSpaceHeader:focus-visible{outline:var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:-2px}
+.groupSpaceCreate{flex:none;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;margin-inline-end:2px;padding:0;border:none;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer}
+.groupSpaceCreate > svg{width:16px;height:16px}
+@media (hover:hover){.groupSpaceCreate:hover{color:var(--dsw-alias-label-primary)}}
+.groupSpaceCreate:focus-visible{outline:var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:-2px}
 /* Workgroup header leading slot: folder icon by default, expand arrow on row hover (same as DSH project rows). */
 .groupSpaceFolder{flex:none;width:16px;height:20px;display:inline-flex;align-items:center;justify-content:center;color:var(--dsw-alias-label-tertiary)}
 .groupSpaceChevron{flex:none;width:16px;height:20px;display:none;align-items:center;justify-content:center;color:var(--dsw-alias-label-caption)}

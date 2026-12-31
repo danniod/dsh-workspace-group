@@ -106,11 +106,15 @@ describe('client i18n', () => {
 
     expect(fake.bindNamespaces).toEqual([i18n.LOCALE_NS])
     expect(i18n.t('common.newGroup')).toBe('新建工作组')
+    expect(i18n.t('common.newWorkspace')).toBe('新建工作区')
+    expect(i18n.t('flow.workspaceHeading')).toBe('新建工作区')
     expect(i18n.t('footer.label')).toBe('工作组')
     expect(i18n.t('flow.groupStats', { workspaces: 1, sessions: 4 })).toBe('该组空间已登记 1 个工作区、4 个会话')
 
     fake.setActive('en-US')
     expect(i18n.t('common.newGroup')).toBe('New Workgroup')
+    expect(i18n.t('common.newWorkspace')).toBe('New Workspace')
+    expect(i18n.t('flow.workspaceHeading')).toBe('New Workspace')
     expect(i18n.t('footer.label')).toBe('Workgroups')
 
     uninstall?.()

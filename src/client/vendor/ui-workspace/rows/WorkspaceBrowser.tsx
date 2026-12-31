@@ -35,8 +35,9 @@ import { SearchResultItem } from './SearchResultItem.tsx'
 import { FLAT_SESSION_ORDER_KEY, type SessionGroupBy } from '../stores.ts'
 import { WorkspacePickFlow, type WorkspacePickFlowHandle } from '../WorkspacePicker.tsx'
 import css from './WorkspaceBrowser.module.css'
-import { useGroupSpacesSnapshot, refresh as refreshGroupSpaces } from '../../../store'
-import { assignRootGroupsToSections, planGroupSpaceSections, type GroupSpaceSectionPlan, UNGROUPED_SECTION_KEY } from '../../../group-space-sections'
+import { setDialog, useGroupSpacesSnapshot, refresh as refreshGroupSpaces } from '../../../store'
+import { useT } from '../../../i18n'
+import { assignRootGroupsToSections, groupSpaceIdFromSectionKey, planGroupSpaceSections, type GroupSpaceSectionPlan, UNGROUPED_SECTION_KEY } from '../../../group-space-sections'
 
 /** Pause between the latest keystroke and a Host content-search request. */
 const SEARCH_DEBOUNCE_MS = 150
@@ -371,6 +372,7 @@ function SessionTree({
   revealSessionId, onSessionRevealed, shortcuts,
 }: SessionTreeProps) {
   const panelActive = usePanelInfo(info => info.activePanelId !== null)
+  const pluginT = useT()
   const statuses = useSessionStatus(s => s)
   const current = panelActive
     ? undefined
@@ -728,25 +730,40 @@ function SessionTree({
     const expanded = groupExpansion[section.key] !== false
     const contentId = `group-space-section-${section.key}`
     const headerId = contentId + '-header'
+    const groupId = groupSpaceIdFromSectionKey(section.key)
     rowKeys.push(section.key)
     return (
       <div key={section.key} className={css.groupSpaceSection} data-row-key={section.key}>
-        <button
-          type="button"
-          id={headerId}
-          className={css.groupSpaceHeader}
-          aria-expanded={expanded}
-          aria-controls={expanded ? contentId : undefined}
-          onClick={() => { setGroupExpanded(section.key, !expanded) }}
-        >
-          <span className={css.groupSpaceFolder}>
-            {expanded ? <IconFolderOpenRegular /> : <IconFolderCloseRegular />}
-          </span>
-          <span className={css.groupSpaceChevron}>
-            <IconTriangleRightFillRegular className={clsx(css.groupSpaceArrow, expanded && css.groupSpaceChevronOpen)} />
-          </span>
-          <span className={css.groupSpaceTitle}>{section.label !== '' ? section.label : t('group.ungrouped')}</span>
-        </button>
+        <div className={css.groupSpaceRow}>
+          <button
+            type="button"
+            id={headerId}
+            className={css.groupSpaceHeader}
+            aria-expanded={expanded}
+            aria-controls={expanded ? contentId : undefined}
+            onClick={() => { setGroupExpanded(section.key, !expanded) }}
+          >
+            <span className={css.groupSpaceFolder}>
+              {expanded ? <IconFolderOpenRegular /> : <IconFolderCloseRegular />}
+            </span>
+            <span className={css.groupSpaceChevron}>
+              <IconTriangleRightFillRegular className={clsx(css.groupSpaceArrow, expanded && css.groupSpaceChevronOpen)} />
+            </span>
+            <span className={css.groupSpaceTitle}>{section.label !== '' ? section.label : t('group.ungrouped')}</span>
+          </button>
+          {groupId !== undefined && (
+            <Tooltip label={pluginT('panel.createInGroupAria', { name: section.label })} side="bottom" delayMs={500} portal>
+              <button
+                type="button"
+                className={css.groupSpaceCreate}
+                aria-label={pluginT('panel.createInGroupAria', { name: section.label })}
+                onClick={() => { setDialog({ kind: 'create-workspace', groupId }) }}
+              >
+                <IconProjectAddOutlineRegular size={16} />
+              </button>
+            </Tooltip>
+          )}
+        </div>
         {expanded && (
           <div role="group" id={contentId} aria-labelledby={headerId}>
             {section.groups.map(group => renderGroup(group, 1))}
@@ -1074,6 +1091,7 @@ export function WorkspaceBrowser({
   renderSlot, renderFactorySlot, useContextMenuOpener, useContextMenu,
   t,
 }: WorkspaceBrowserProps) {
+  const pluginT = useT()
   const home = useHostInfo(info => info.home)
   const searchRetryMs = useSearchRetryMs(ms => ms)
   const searchRetryMaxMs = useSearchRetryMaxMs(ms => ms)
@@ -1284,6 +1302,7 @@ export function WorkspaceBrowser({
   // Section-header ＋ opens the picker menu (same popover in wide and rail
   // states; the menu anchors on this button).
   const wsPickerOpen = shortcutState.addRequested
+  const [createMenuOpen, setCreateMenuOpen] = useState(false)
   const wsPlusRef = useRef<HTMLButtonElement>(null)
   const pickFlow = useRef<WorkspacePickFlowHandle>(null)
   // The flow below adopts a header action's directory as it adopts one of its own picks. An action that answers
@@ -1533,20 +1552,36 @@ export function WorkspaceBrowser({
               picking affordance has nothing to offer here: the region hides the
               button rather than leaving a dead one in the header. */}
           {directoryFlowAvailable && (
-            <Tooltip label={t('workspace.add')} shortcutKeys={addShortcut?.keys} side="bottom" delayMs={500} portal>
-              <button
-                ref={wsPlusRef}
-                type="button"
-                className={css.iconButton}
-                aria-label={t('workspace.add')}
-                aria-keyshortcuts={addShortcut?.aria}
-                onClick={() => {
-                  requestAddWorkspace()
-                }}
-              >
-                <IconProjectAddOutlineRegular size={wide ? 16 : 18} />
-              </button>
-            </Tooltip>
+            <Menu
+              open={createMenuOpen}
+              onClose={() => { setCreateMenuOpen(false) }}
+              items={[
+                { id: 'workspace', label: pluginT('common.newWorkspace'), icon: <IconProjectAddOutlineRegular /> },
+                { id: 'group', label: pluginT('common.newGroup'), icon: <IconFolderOpenRegular /> },
+              ]}
+              onSelect={(id) => {
+                setCreateMenuOpen(false)
+                if (id === 'group') setDialog({ kind: 'create-group' })
+                else requestAddWorkspace()
+              }}
+              align="end"
+              dense
+              portal
+              anchor={(
+                <Tooltip label={t('workspace.add')} shortcutKeys={addShortcut?.keys} side="bottom" delayMs={500} portal>
+                  <button
+                    ref={wsPlusRef}
+                    type="button"
+                    className={css.iconButton}
+                    aria-label={t('workspace.add')}
+                    aria-keyshortcuts={addShortcut?.aria}
+                    onClick={() => { setCreateMenuOpen(v => !v) }}
+                  >
+                    <IconProjectAddOutlineRegular size={wide ? 16 : 18} />
+                  </button>
+                </Tooltip>
+              )}
+            />
           )}
         </div>
         {/* Actions other packages register, in a cluster of their own that exists only while one is registered. It

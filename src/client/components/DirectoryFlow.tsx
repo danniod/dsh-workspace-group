@@ -11,7 +11,7 @@ import * as api from '../api'
 import { useT } from '../i18n'
 import { getState, pushToast, refresh, useUiState, withPending } from '../store'
 import type { GroupSpaceView } from '../../contract'
-import { cx, describeError, isRecoverableFormError, joinPath, validateDirName, validateDisplayName } from '../util'
+import { describeError, isRecoverableFormError, joinPath, validateDirName, validateDisplayName } from '../util'
 import { CreateGroupForm } from './DirectoryBrowserModal'
 import { useWorkspaceForm, WorkspaceFields } from './CreateWorkspaceDialog'
 import { FolderGroupIcon } from './icons'
@@ -31,9 +31,28 @@ export interface DirectoryFlowProps {
 
 let flowProps: DirectoryFlowProps | null = null
 const flowListeners = new Set<() => void>()
+// Multiple slots can mount DirectoryFlow at once (sidebar, hero, picker). Track each
+// instance separately so a closed instance never overwrites or clears an open flow.
+const flowInstances = new Map<object, DirectoryFlowProps>()
+let activeFlowToken: object | null = null
 
-function publishFlowProps(next: DirectoryFlowProps | null): void {
-  flowProps = next
+function syncFlowProps(): void {
+  let active: DirectoryFlowProps | null = null
+  if (activeFlowToken !== null) {
+    const current = flowInstances.get(activeFlowToken)
+    if (current !== undefined && current.open) active = current
+  }
+  if (active === null) {
+    activeFlowToken = null
+    for (const [token, candidate] of flowInstances) {
+      if (candidate.open) {
+        active = candidate
+        activeFlowToken = token
+      }
+    }
+  }
+  if (flowProps === active) return
+  flowProps = active
   for (const listener of flowListeners) listener()
 }
 
@@ -48,20 +67,25 @@ function getFlowProps(): DirectoryFlowProps | null {
   return flowProps
 }
 
-/** Slot occupant for sidebar.workspaces.directoryFlow (priority -10). Renders nothing itself. */
+/** Slot occupant for directory-flow slots (priority -10). Renders nothing itself. */
 export function DirectoryFlow(props: DirectoryFlowProps) {
-  const latest = useRef(props)
-  latest.current = props
+  const tokenRef = useRef<object | null>(null)
+  if (tokenRef.current === null) tokenRef.current = {}
+  const token = tokenRef.current
 
   useEffect(() => {
-    publishFlowProps(latest.current)
-  })
+    flowInstances.set(token, props)
+    if (props.open) activeFlowToken = token
+    syncFlowProps()
+  }, [props, token])
 
   useEffect(() => {
     return () => {
-      publishFlowProps(null)
+      flowInstances.delete(token)
+      if (activeFlowToken === token) activeFlowToken = null
+      syncFlowProps()
     }
-  }, [])
+  }, [token])
 
   return null
 }
@@ -380,31 +404,6 @@ export function DirectoryFlowModal(props: DirectoryFlowProps) {
       showClose={!locked}
     >
       <div className="wg-flow">
-        {createdGroup === null && (
-          <div className="wg-tabs" role="tablist" aria-label={t('flow.tabsAria')}>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === 'workspace'}
-              className={cx('wg-tab', mode === 'workspace' && 'wg-tab--active')}
-              disabled={locked}
-              onClick={() => setMode('workspace')}
-            >
-              {t('flow.tabWorkspace')}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === 'group'}
-              className={cx('wg-tab', mode === 'group' && 'wg-tab--active')}
-              disabled={locked}
-              onClick={() => setMode('group')}
-            >
-              {t('flow.tabGroup')}
-            </button>
-          </div>
-        )}
-
         {createdGroup !== null ? (
           <div className="wg-form-stack">
             <div className="wg-alert wg-alert--success" role="status">

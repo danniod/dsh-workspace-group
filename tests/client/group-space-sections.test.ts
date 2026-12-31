@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { GroupSpaceView } from '../../src/contract'
 import {
-  assignRootGroupsToSections, groupSpaceSectionKey, isSameOrDescendant, owningWorkspaceParent, planGroupSpaceSections,
+  assignRootGroupsToSections, groupSpaceIdFromSectionKey, groupSpaceSectionKey, isSameOrDescendant, owningWorkspaceParent, planGroupSpaceSections,
   resolveGroupSpaceId, UNGROUPED_SECTION_KEY,
 } from '../../src/client/group-space-sections'
 
@@ -24,6 +24,14 @@ function group(id: string, path: string, workspaces: Array<{ workspaceId: string
     sessionCount: 0,
   }
 }
+
+describe('groupSpaceIdFromSectionKey', () => {
+  it('decodes group ids from section keys and rejects derived buckets', () => {
+    expect(groupSpaceIdFromSectionKey(groupSpaceSectionKey('team-a'))).toBe('team-a')
+    expect(groupSpaceIdFromSectionKey(UNGROUPED_SECTION_KEY)).toBeUndefined()
+    expect(groupSpaceIdFromSectionKey('workspace:abc')).toBeUndefined()
+  })
+})
 
 describe('isSameOrDescendant', () => {
   it('matches the directory itself and descendants on segment boundaries', () => {
@@ -98,24 +106,28 @@ describe('planGroupSpaceSections', () => {
   it('groups workspaces by owning group space and appends the ungrouped bucket last', () => {
     const plans = planGroupSpaceSections(workspaces, groups, 'flat')
     expect(plans.map(plan => plan.key)).toEqual([
-      groupSpaceSectionKey('a'), groupSpaceSectionKey('b'), UNGROUPED_SECTION_KEY,
+      groupSpaceSectionKey('a'), groupSpaceSectionKey('b'), groupSpaceSectionKey('empty'), UNGROUPED_SECTION_KEY,
     ])
     expect(plans[0].workspaceIds).toEqual(['w-a1', 'w-a2'])
     expect(plans[1].workspaceIds).toEqual(['w-b1'])
-    expect(plans[2]).toMatchObject({ label: '', workspaceIds: ['w-loose'] })
+    expect(plans[2].workspaceIds).toEqual([])
+    expect(plans[3]).toMatchObject({ label: '', workspaceIds: ['w-loose'] })
     expect(plans[0].parentOf).toEqual({})
   })
 
-  it('omits group spaces without workspaces', () => {
+  it('keeps empty group spaces in host order', () => {
     const plans = planGroupSpaceSections(workspaces, groups, 'flat')
-    expect(plans.some(plan => plan.groupSpaceId === 'empty')).toBe(false)
+    expect(plans.map(plan => plan.key)).toEqual([
+      groupSpaceSectionKey('a'), groupSpaceSectionKey('b'), groupSpaceSectionKey('empty'), UNGROUPED_SECTION_KEY,
+    ])
+    expect(plans[2].workspaceIds).toEqual([])
   })
 
   it('nests workspaces only within their own section in tree mode', () => {
     const plans = planGroupSpaceSections(workspaces, groups, 'tree')
     expect(plans[0].parentOf).toEqual({ 'w-a2': 'w-a1' })
     expect(plans[1].parentOf).toEqual({})
-    expect(plans[2].parentOf).toEqual({})
+    expect(plans[3].parentOf).toEqual({})
   })
 
   it('does not nest a workspace under a workspace of another section', () => {
@@ -140,8 +152,12 @@ describe('planGroupSpaceSections', () => {
     expect(plans.map(plan => plan.key)).not.toContain(UNGROUPED_SECTION_KEY)
   })
 
-  it('returns no sections when there are no workspaces', () => {
-    expect(planGroupSpaceSections([], groups, 'tree')).toEqual([])
+  it('returns one section per group space without an ungrouped bucket when there are no workspaces', () => {
+    const plans = planGroupSpaceSections([], groups, 'tree')
+    expect(plans.map(plan => plan.key)).toEqual([
+      groupSpaceSectionKey('a'), groupSpaceSectionKey('b'), groupSpaceSectionKey('empty'),
+    ])
+    expect(plans.every(plan => plan.workspaceIds.length === 0)).toBe(true)
   })
 })
 
@@ -170,19 +186,33 @@ describe('assignRootGroupsToSections', () => {
 
   it('puts stray ungrouped sessions (empty-key root group) into the ungrouped bucket', () => {
     const buckets = assignRootGroupsToSections([root(''), root('w-a1')], sections)
-    expect(buckets.map(bucket => bucket.key)).toEqual(['gs:a', UNGROUPED_SECTION_KEY])
-    expect(buckets[1].groups.map(group => group.key)).toEqual([''])
+    expect(buckets.map(bucket => bucket.key)).toEqual(['gs:a', 'gs:b', UNGROUPED_SECTION_KEY])
+    expect(buckets[2].groups.map(group => group.key)).toEqual([''])
   })
 
   it('creates an ungrouped bucket even when the plan has no ungrouped section', () => {
     const buckets = assignRootGroupsToSections([root('w-a1'), root('w-orphan')], sections.slice(0, 2))
-    expect(buckets.map(bucket => bucket.key)).toEqual(['gs:a', UNGROUPED_SECTION_KEY])
-    expect(buckets[1]).toMatchObject({ label: '', groups: [{ key: 'w-orphan' }] })
+    expect(buckets.map(bucket => bucket.key)).toEqual(['gs:a', 'gs:b', UNGROUPED_SECTION_KEY])
+    expect(buckets[2]).toMatchObject({ label: '', groups: [{ key: 'w-orphan' }] })
   })
 
   it('never duplicates a root group when a workspace id appears in a section only once', () => {
     const buckets = assignRootGroupsToSections([root('w-a1'), root('w-a1')], sections)
-    expect(buckets).toHaveLength(1)
+    expect(buckets).toHaveLength(2)
     expect(buckets[0].groups).toHaveLength(2)
+    expect(buckets[1].groups).toEqual([])
+  })
+
+  it('emits empty buckets for empty group spaces but never an empty ungrouped bucket', () => {
+    const planWithEmptyGroup = [
+      { key: 'gs:a', groupSpaceId: 'a', label: 'A', workspaceIds: ['w-a1'], parentOf: {} },
+      { key: 'gs:empty', groupSpaceId: 'empty', label: 'Empty', workspaceIds: [], parentOf: {} },
+      { key: UNGROUPED_SECTION_KEY, label: '', workspaceIds: [], parentOf: {} },
+    ]
+    const buckets = assignRootGroupsToSections([root('w-a1')], planWithEmptyGroup)
+    expect(buckets).toEqual([
+      { key: 'gs:a', label: 'A', groups: [root('w-a1')] },
+      { key: 'gs:empty', label: 'Empty', groups: [] },
+    ])
   })
 })
