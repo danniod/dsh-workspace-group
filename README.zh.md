@@ -9,7 +9,7 @@
 
 DeepSeek Harness（DSH）工作组插件。把散落的工作区按「工作组」目录统一收拢：在组空间目录下创建工作区（目录名称与显示名称同步），提供管理工作组的侧栏面板，并接管内置「添加工作区」流程。
 
-当前版本 `1.0.0`：Host 服务、HTTP API、浏览器 UI 与单元测试已实现，支持 DSH `0.4.0-rc.1`（Web profile）。设计与接口文档见 [`docs/`](./docs/README.md)。
+当前版本 `1.0.1`：Host 服务、HTTP API、浏览器 UI 与单元测试已实现，支持 DSH `0.4.0-rc.1`（Web profile）。设计与接口文档见 [`docs/`](./docs/README.md)。
 
 ### 功能
 

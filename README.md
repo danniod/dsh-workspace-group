@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 A workgroup plugin for DeepSeek Harness (DSH). It groups scattered workspaces under user-chosen workgroup directories: create workspaces inside a group directory with directory name and display name kept in sync, manage groups in a sidebar panel, and take over the built-in Add workspace flow.
 
-Version `1.0.0`: Host service, HTTP API, browser UI and unit tests implemented for DSH `0.4.0-rc.1` (Web profile). Design and API docs live in [`docs/`](./docs/README.md).
+Version `1.0.1`: Host service, HTTP API, browser UI and unit tests implemented for DSH `0.4.0-rc.1` (Web profile). Design and API docs live in [`docs/`](./docs/README.md).
 
 ### Features
 

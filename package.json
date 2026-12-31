@@ -1,6 +1,6 @@
 {
   "name": "dsh-workspace-group",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Workgroup management plugin for DeepSeek Harness (DSH): grouped workspace creation, management panel and By Workgroup grouping.",
   "license": "MIT",
   "author": "dannio",
