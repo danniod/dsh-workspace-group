@@ -167,7 +167,7 @@
 @media (hover: hover) {
   .projectRow:hover .chevron { display: inline-flex; }
 
-  .projectRow:hover .folder { display: none; }
+  .projectRow:hover .folder { display: none !important; }
 }
 
 /* Expand arrow (filled triangle): points right closed, rotates to point down open. */

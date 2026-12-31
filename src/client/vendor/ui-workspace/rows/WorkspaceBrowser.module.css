@@ -727,10 +727,14 @@
 /* dsh-workspace-group: workgroup-space sections in the workspace browser */
 .groupSpaceSection{position:relative;margin-top:4px}
 .groupSpaceSection:first-child{margin-top:0}
-.groupSpaceHeader{box-sizing:border-box;width:100%;height:32px;display:flex;align-items:center;gap:6px;padding:0 var(--dsh-sidebar-row-padding);border:none;border-radius:var(--dsw-radius-md);background:transparent;color:var(--dsw-alias-label-primary);cursor:pointer;text-align:left;font-size:14px;line-height:20px}
+.groupSpaceHeader{box-sizing:border-box;width:100%;height:32px;display:flex;align-items:center;gap:var(--dsh-sidebar-label-gap);padding:0 8px;padding-inline-start:calc(var(--dsh-sidebar-row-padding) - var(--dsh-sidebar-paint-inset));border:none;border-inline:var(--dsh-sidebar-paint-inset) solid transparent;border-radius:var(--dsw-radius-md);background:transparent;background-clip:padding-box;color:var(--dsw-alias-label-primary);cursor:pointer;text-align:left;font-size:14px;line-height:20px}
 @media (hover:hover){.groupSpaceHeader:hover{background-color:var(--dsw-alias-interactive-bg-hover)}}
 .groupSpaceHeader:focus-visible{outline:var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:-2px}
-.groupSpaceChevron{flex:none;color:var(--dsw-alias-label-caption);transition:transform .15s var(--ds-ease-in-out)}
+/* Workgroup header leading slot: folder icon by default, expand arrow on row hover (same as DSH project rows). */
+.groupSpaceFolder{flex:none;width:16px;height:20px;display:inline-flex;align-items:center;justify-content:center;color:var(--dsw-alias-label-tertiary)}
+.groupSpaceChevron{flex:none;width:16px;height:20px;display:none;align-items:center;justify-content:center;color:var(--dsw-alias-label-caption)}
+@media (hover:hover){.groupSpaceHeader:hover .groupSpaceChevron{display:inline-flex}.groupSpaceHeader:hover .groupSpaceFolder{display:none!important}}
+.groupSpaceArrow{transition:transform .15s var(--ds-ease-in-out)}
 .groupSpaceChevronOpen{transform:rotate(90deg)}
 .groupSpaceTitle{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500;color:var(--dsw-alias-label-primary)}
-@media (prefers-reduced-motion:reduce){.groupSpaceChevron{transition:none}}
+@media (prefers-reduced-motion:reduce){.groupSpaceArrow{transition:none}}

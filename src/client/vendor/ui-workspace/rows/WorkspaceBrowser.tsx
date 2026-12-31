@@ -14,7 +14,7 @@ import {
   IconChevronsUpDownOutlineRegular, IconClockOutlineRegular, IconCloseFillRegular,
   IconFlatListOutlineRegular, IconFolderCloseRegular, IconFolderOpenRegular, IconProjectAddOutlineRegular,
   IconQueueOutlineRegular, IconSearchOutlineRegular, IconSlidersTwoOutlineRegular,
-  IconWorkspaceTreeOutlineRegular, Menu, Tooltip,
+  IconTriangleRightFillRegular, IconWorkspaceTreeOutlineRegular, Menu, Tooltip,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type {
   SessionListState, SessionSearchArchived, SessionSearchFrame, SessionSearchItem,
@@ -739,10 +739,12 @@ function SessionTree({
           aria-controls={expanded ? contentId : undefined}
           onClick={() => { setGroupExpanded(section.key, !expanded) }}
         >
-          <svg className={clsx(css.groupSpaceChevron, expanded && css.groupSpaceChevronOpen)} viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
-            <path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-          <IconFolderOpenRegular size={16} />
+          <span className={css.groupSpaceFolder}>
+            {expanded ? <IconFolderOpenRegular /> : <IconFolderCloseRegular />}
+          </span>
+          <span className={css.groupSpaceChevron}>
+            <IconTriangleRightFillRegular className={clsx(css.groupSpaceArrow, expanded && css.groupSpaceChevronOpen)} />
+          </span>
           <span className={css.groupSpaceTitle}>{section.label !== '' ? section.label : t('group.ungrouped')}</span>
         </button>
         {expanded && (
